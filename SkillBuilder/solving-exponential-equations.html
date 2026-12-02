@@ -74,12 +74,13 @@ function generateQuestion() {
   const exact = Math.log(ratio)/(c*Math.log(base === 'e' ? Math.E : base));
   const answer = Number(exact.toFixed(2));
   const exponent = (c === 1 ? '' : c)+'x';
-  const prefix = a === 1 ? '' : String(a);
+  const prefix = a === 1 ? '' : a+'\\times ';
+  const plainPrefix = a === 1 ? '' : a+' × ';
   const constant = d > 0 ? '+'+d : d < 0 ? String(d) : '';
   const power = base+'^{'+exponent+'}';
   const plainPower = base+'^('+exponent+')';
-  return {base,a,c,d,difference,ratio,answer,exact,exponent,prefix,power,plainPower,
-    equation:prefix+power+constant+'='+right, plain:prefix+plainPower+constant+' = '+right};
+  return {base,a,c,d,difference,ratio,answer,exact,exponent,prefix,plainPrefix,power,plainPower,
+    equation:prefix+power+constant+'='+right, plain:plainPrefix+plainPower+constant+' = '+right};
 }
 
 function render(target,latex,plain) {
@@ -110,7 +111,7 @@ function newQuestion() {
 }
 
 function showSolution() {
-  const {a,c,d,base,difference,ratio,answer,exact,exponent,prefix,power,plainPower} = current;
+  const {a,c,d,base,difference,ratio,answer,exact,exponent,prefix,plainPrefix,power,plainPower} = current;
   const target = byId('solution');
   target.replaceChildren();
   function step(title,latex,plain) {
@@ -123,7 +124,7 @@ function showSolution() {
   }
   if (d !== 0) {
     step((d > 0 ? 'Subtract ' : 'Add ')+Math.abs(d)+' on both sides',
-      prefix+power+'='+difference, prefix+plainPower+' = '+difference);
+      prefix+power+'='+difference, plainPrefix+plainPower+' = '+difference);
   }
   const isolated = Number.isInteger(ratio) ? String(ratio) : '\\frac{'+difference+'}{'+a+'}';
   const plainRatio = Number.isInteger(ratio) ? String(ratio) : difference+'/'+a;

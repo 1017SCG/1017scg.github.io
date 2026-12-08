@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Solving Quadratic Equations (integer solutions) | Skill Builder</title>
+<title>Solving Quadratic Equations (quadratic formula) | Skill Builder</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
 
@@ -41,8 +41,8 @@ input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-ra
 <body>
 <main>
   <a class="back-link" href="index.html">← Skill Builder</a>
-  <h1>Solving Quadratic Equations (integer solutions)</h1>
-  <p class="prompt" id="prompt">Find both values of x. Enter both answers as integers.</p>
+  <h1>Solving Quadratic Equations (quadratic formula)</h1>
+  <p class="prompt" id="prompt">Find both values of x.</p>
   <div id="question" class="terms"></div>
   <form id="form">
     <div class="answer-row">
@@ -69,30 +69,42 @@ function gcd(a,b) {
   return a < 0 ? -a : a;
 }
 
-function generateQuestion() {
-  const p = choose([1,1,2,3]);
-  const q = choose([1,1,2,3]);
-  const offsets = [-4,-3,-2,-1,0,1,2,3,4];
-  const firstOffset = choose(offsets);
-  const secondOffset = choose(offsets.filter(value => value !== firstOffset));
-  const r = p*firstOffset, s = q*secondOffset;
-  const a = p*q, b = p*s+q*r, c = r*s;
-  const radicand = b*b-4*a*c;
-  const squareRoot = Math.abs(p*s-q*r);
-  const roots = [squareRoot,-squareRoot].map(sign => {
-    const numerator = -b+sign, denominator = 2*a;
+const questionPools = {integer: [], fractional: [], irrational: []};
+for (let a = 1; a <= 5; a++) {
+  for (let b = -9; b <= 9; b++) {
+    for (let c = -9; c <= 9; c++) {
+      if (gcd(gcd(a,b),c) !== 1) continue;
+      const radicand = b*b-4*a*c;
+      if (radicand <= 0) continue;
+      const squareRoot = Math.sqrt(radicand);
+      if (!Number.isInteger(squareRoot)) questionPools.irrational.push({a,b,c,radicand,squareRoot});
+      else if ([-b+squareRoot,-b-squareRoot].some(n => n % (2*a) !== 0)) {
+        questionPools.fractional.push({a,b,c,radicand,squareRoot});
+      } else questionPools.integer.push({a,b,c,radicand,squareRoot});
+    }
+  }
+}
+
+function generateQuestion(type) {
+  const {a,b,c,radicand,squareRoot} = choose(questionPools[type]);
+  const roots = [squareRoot,-squareRoot].map(signedRoot => {
+    const numerator = -b+signedRoot;
+    const denominator = 2*a;
+    if (type === 'irrational') return numerator/denominator;
     const divisor = gcd(numerator,denominator);
     return [numerator/divisor,denominator/divisor];
   });
   const expression = (a === 1 ? '' : a) + 'x^2' +
     (b ? (b < 0 ? '-' : '+') + (Math.abs(b) === 1 ? '' : Math.abs(b)) + 'x' : '') +
     (c ? (c > 0 ? '+' : '') + c : '') + '=0';
-  return {a,b,c,radicand,squareRoot,roots,expression};
+  return {type,a,b,c,radicand,squareRoot,roots,expression};
 }
 
 function fraction(numerator,denominator) {
   if (denominator === 1 || denominator === 1n) return String(numerator);
-  return (numerator < 0 ? '-' : '')+'\\frac{'+Math.abs(numerator)+'}{'+denominator+'}';
+  const negative = numerator < 0;
+  const magnitude = negative ? -numerator : numerator;
+  return (negative ? '-' : '')+'\\frac{'+magnitude+'}{'+denominator+'}';
 }
 
 function render(target,latex,fallback = latex) {
@@ -102,26 +114,44 @@ function render(target,latex,fallback = latex) {
 
 function parse(text) {
   const input = text.trim().replace(/[−–]/g,'-').replace(/^x\s*=\s*/i,'');
-  const match = input.length <= 100 && input.match(/^([+-]?\d+)(?:\s*\/\s*([+-]?\d+))?$/);
+  if (input.length > 100) return null;
+  if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(input)) return input;
+  if (current.type === 'irrational') return null;
+  const match = input.match(/^([+-]?\d+)(?:\s*\/\s*([+-]?\d+))?$/);
   if (!match || (match[2] && BigInt(match[2]) === 0n)) return null;
-  return [BigInt(match[1]),BigInt(match[2] ?? 1),Boolean(match[2])];
+  return [BigInt(match[1]),BigInt(match[2] ?? 1)];
 }
 
-function assess(values,roots) {
-  if (values.some(value => !value)) return ['input','Enter both solutions as integers.'];
-  const indices = values.map(([n,d]) => roots.findIndex(([p,q]) => n*BigInt(q) === d*BigInt(p)));
-  if (indices.includes(-1)) return ['bad','Not quite. Check your substitution into the quadratic formula, and calculate both solutions.'];
-  if (indices[0] === indices[1]) return ['bad','You found one solution. Use the other sign in the quadratic formula to find the second.'];
-  if (values.some(([, , isFraction]) => isFraction)) {
-    return ['close','You found both solutions. Write your answers as integers.'];
-  }
-  return ['good','Correct!'];
+function numericValue(value) {
+  return Array.isArray(value) ? Number(value[0])/Number(value[1]) : Number(value);
+}
+
+function roundToHundredths(value) {
+  const magnitude = Math.abs(value)*100;
+  return Math.sign(value)*Math.round(magnitude + Number.EPSILON*magnitude);
+}
+
+function assess(values,{type,roots}) {
+  if (values.some(value => value === null)) return ['input','Enter both solutions as numbers.'];
+  const comparable = type === 'integer' ? numericValue : value => roundToHundredths(numericValue(value));
+  const tolerance = type === 'integer' ? 0 : 1;
+  const expected = roots.map(comparable);
+  const [first,second] = values.map(value => {
+    const submitted = comparable(value);
+    return expected.map(root => Math.abs(root-submitted) <= tolerance);
+  });
+  if ((first[0] && second[1]) || (first[1] && second[0])) return ['good','Correct!'];
+  if (first.some(Boolean) && second.some(Boolean)) return ['bad','You found one solution. Use the other sign in the quadratic formula to find the second.'];
+  return ['bad','Not quite. Check your substitution into the quadratic formula, and calculate both solutions.'];
 }
 
 function newQuestion() {
-  let next = generateQuestion();
-  while (current?.expression === next.expression) next = generateQuestion();
+  const type = Math.random() < 0.10 ? 'integer' : choose(['fractional','irrational']);
+  let next = generateQuestion(type);
+  while (current?.expression === next.expression) next = generateQuestion(type);
   current = next;
+  byId('prompt').textContent = current.type === 'integer' ? 'Find both values of x.'
+    : 'Find both values of x. Round each answer to two decimal places.';
   render(byId('question'),current.expression);
   for (const id of ['answer','second']) byId(id).value = '';
   byId('feedback').textContent = '';
@@ -130,7 +160,7 @@ function newQuestion() {
 }
 
 function showSolution() {
-  const {a,b,c,radicand,squareRoot,roots} = current;
+  const {type,a,b,c,radicand,squareRoot,roots} = current;
   const target = byId('solution');
   target.replaceChildren();
   function step(title,latex,fallback) {
@@ -148,12 +178,27 @@ function showSolution() {
   step('Simplify what is under the square root',
     'x=\\frac{'+(-b)+'\\pm\\sqrt{'+radicand+'}}{'+2*a+'}',
     'x = ('+(-b)+' ± sqrt('+radicand+'))/'+2*a);
-  step('Evaluate the square root',
-    'x=\\frac{'+(-b)+'\\pm'+squareRoot+'}{'+2*a+'}',
-    'x = ('+(-b)+' ± '+squareRoot+')/'+2*a);
-  const final = roots.map(([n,d]) => 'x='+fraction(n,d)).join('\\quad\\text{or}\\quad ');
-  const plain = roots.map(([n,d]) => 'x = '+(d === 1 ? n : n+'/'+d)).join(' or ');
-  step('Final answers',final,plain);
+  if (type === 'irrational') {
+    const exact = [1,-1].map(sign => 'x=\\frac{'+(-b)+(sign === 1 ? '+' : '-')+'\\sqrt{'+radicand+'}}{'+2*a+'}');
+    const exactPlain = 'x = ('+(-b)+' ± sqrt('+radicand+'))/'+2*a;
+    step('Use both signs',exact.join('\\quad\\text{or}\\quad '),exactPlain);
+  } else {
+    step('Evaluate the square root',
+      'x=\\frac{'+(-b)+'\\pm'+squareRoot+'}{'+2*a+'}',
+      'x = ('+(-b)+' ± '+squareRoot+')/'+2*a);
+    const final = roots.map(([n,d]) => 'x='+fraction(n,d)).join('\\quad\\text{or}\\quad ');
+    const plain = roots.map(([n,d]) => 'x = '+(d === 1 ? n : n+'/'+d)).join(' or ');
+    step(type === 'integer' ? 'Final answers' : 'Find the exact solutions',final,plain);
+  }
+  if (type !== 'integer') {
+    const displayedRoots = roots.map(root => {
+      const decimal = (roundToHundredths(numericValue(root))/100).toFixed(2);
+      const exact = Array.isArray(root) && (root[0]*100) % root[1] === 0;
+      return {decimal, exact};
+    });
+    step('Final answers',displayedRoots.map(({decimal,exact}) => 'x'+(exact ? '=' : '\\approx ')+decimal).join('\\quad\\text{or}\\quad '),
+      displayedRoots.map(({decimal,exact}) => 'x '+(exact ? '=' : '≈')+' '+decimal).join(' or '));
+  }
   target.hidden = false;
   byId('show-solution').setAttribute('aria-expanded','true');
 }
@@ -163,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const values = () => inputs.map(input => parse(input.value));
   byId('form').addEventListener('submit',event => {
     event.preventDefault();
-    const [kind,message] = assess(values(),current.roots);
+    const [kind,message] = assess(values(),current);
     byId('feedback').className = 'feedback '+kind;
     byId('feedback').textContent = message;
   });

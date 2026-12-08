@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Graphing Trigonometric Functions | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 28px;font-size:28px}
+.join{font-size:15px;color:#58645f}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;overflow-x:auto;overflow-y:hidden;line-height:1.8}
+.preview-label+span{display:block;min-height:48px;padding:10px 0}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+.preview-label{display:block;font-size:12px;color:#68736d}
+</style>
+<style>
+#graph{display:block;width:100%;max-width:480px;height:auto;cursor:crosshair;touch-action:manipulation}
+.selection{font-size:15px;margin:8px 0}
+.hint{font-size:13px;color:#58645f}
+</style>
+<style>
+.point-types{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.point-types button[aria-pressed="true"]{background:#285b45;color:white}
+</style>
+<style>
+.starters{display:grid;gap:12px;margin:16px 0}
+.starters label{display:block;font-size:15px}
+.starters input{display:block;width:200px;margin-top:4px}
+input{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px}
+.graph-panel[hidden]{display:none}
+#graph{max-width:560px;cursor:crosshair}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:inherit}
+th,td{padding:8px;text-align:center;border:1px solid #dce3df}
+</style>
+</head>
+<body>
+<main>
+<a class="back-link" href="index.html">← Skill Builder</a>
+<h1>Graphing Trigonometric Functions</h1>
+<p class="prompt">Use transformations to graph the function. Work in radians.</p>
+<div id="question" class="terms"></div>
+<form id="starter-form">
+<div class="starters">
+<div><label for="minimum">What is the minimum value of y?</label><input id="minimum" autocomplete="off" inputmode="decimal"><div id="minimum-feedback" class="feedback" role="status"></div></div>
+<div><label for="maximum">What is the maximum value of y?</label><input id="maximum" autocomplete="off" inputmode="decimal"><div id="maximum-feedback" class="feedback" role="status"></div></div>
+<div><label for="period">What is the period of the function?</label><input id="period" autocomplete="off" aria-describedby="period-hint"><p id="period-hint" class="hint">Use pi for π, for example 2pi/3.</p><div id="period-feedback" class="feedback" role="status"></div></div>
+</div>
+<button type="submit">Check and Draw Axes</button>
+</form>
+<div id="graph-panel" class="graph-panel" hidden>
+<p class="prompt">Select a point on each of the five vertical grid lines. Each horizontal step is one quarter of a period. Select a new position on a vertical line to move its point.</p>
+<p class="hint">The interval begins where the expression inside the trigonometric function is zero.</p>
+<svg id="graph" viewBox="0 0 560 390" tabindex="0" role="img" aria-describedby="graph-hint selection"></svg>
+<p id="selection" class="selection" role="status"></p>
+<p id="graph-hint" class="hint">Use Left and Right to choose a vertical line, Up and Down to move the cursor, and Enter to select a point.</p>
+<button type="button" id="check-points">Check Graph</button>
+<button type="button" id="reset-points">Reset Points</button>
+<div id="graph-feedback" class="feedback" role="status"></div>
+</div>
+<div class="actions">
+<button type="button" id="next">New Question</button>
+<button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+</div>
+<div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current,axisData,points,showCurve=false,cursorIndex=0,cursorY=0,keyboardCursor=false;
+function gcd(a,b){while(b)[a,b]=[b,a%b];return Math.abs(a);}
+function fraction(n,d){const divisor=gcd(n,d);return [n/divisor,d/divisor];}
+function piLabel(n,d=1,latex=true){
+  [n,d]=fraction(n,d);
+  if(n===0)return '0';
+  const sign=n<0?'-':'',magnitude=Math.abs(n),top=(magnitude===1?'':magnitude)+(latex?'\\pi':'π');
+  return sign+(d===1?top:latex?'\\frac{'+top+'}{'+d+'}':top+'/'+d);
+}
+function generateQuestion(){
+  const fn=choose(['sin','cos']),sign=choose([-1,1]),A=choose([1,2,3,4]),B=choose([1,2,3]);
+  const C=choose([-2,-1,0,1,2]),D=choose([-4,-3,-2,-1,0,1,2,3,4]);
+  return {fn,sign,A,B,C,D,min:D-A,max:D+A,
+    levels:(fn==='sin'?[0,1,0,-1,0]:[1,0,-1,0,1]).map(value=>D+sign*A*value),
+    signature:[fn,sign,A,B,C,D].join(',')};
+}
+function equation(q){
+  const shift=q.C===0?'':(q.C>0?'+':'-')+piLabel(Math.abs(q.C),2);
+  const argument=q.B===1?'x'+shift:q.B+'\\left(x'+shift+'\\right)';
+  return 'y='+(q.sign<0?'-':'')+(q.A===1?'':q.A)+'\\'+q.fn+'\\left('+argument+'\\right)'+(q.D>0?'+'+q.D:q.D<0?q.D:'');
+}
+function render(target,latex,plain=latex){
+  if(window.katex)window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+function numeric(text){
+  const source=text.trim().replace(/[−–]/g,'-');
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(source)?Number(source):NaN;
+}
+function parsePeriod(text){
+  const source=text.toLowerCase().replace(/π/g,'pi').replace(/\s/g,'');
+  const match=source.match(/^\+?(?:(\d+)\*?)?pi(?:\/(\d+))?$/);
+  if(!match||source.length>50)return null;
+  const n=Number(match[1]??1),d=Number(match[2]??1);
+  return Number.isSafeInteger(n)&&Number.isSafeInteger(d)&&n>0&&d>0?[n,d]:null;
+}
+function pointAngle(index){
+  // The coefficient of pi is -C/2 + index/(2B).
+  return fraction(-current.C*current.B+index,2*current.B);
+}
+function resetPoints(){
+  points=Array(5).fill(null);showCurve=false;keyboardCursor=false;
+  cursorIndex=0;cursorY=axisData?Math.max(axisData.min,Math.min(axisData.max,current.D)):0;
+  byId('graph-feedback').textContent='';
+}
+function newQuestion(){
+  let next=generateQuestion();while(next.signature===current?.signature)next=generateQuestion();current=next;
+  render(byId('question'),equation(current));
+  for(const key of ['minimum','maximum','period']){
+    byId(key).value='';byId(key+'-feedback').textContent='';
+  }
+  axisData=null;resetPoints();byId('graph-panel').hidden=true;
+  byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+}
+function starterFeedback(id,correct,message){
+  const target=byId(id+'-feedback');target.className='feedback '+(correct?'good':'bad');
+  target.textContent=correct?'Correct!':message;
+}
+function checkStarters(){
+  byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+  const min=numeric(byId('minimum').value),max=numeric(byId('maximum').value),period=parsePeriod(byId('period').value);
+  const minRight=min===current.min,maxRight=max===current.max;
+  const periodRight=Boolean(period&&period[0]*current.B===2*period[1]);
+  starterFeedback('minimum',minRight,'Check the vertical shift and amplitude to find the lowest value.');
+  starterFeedback('maximum',maxRight,'Check the vertical shift and amplitude to find the highest value.');
+  starterFeedback('period',periodRight,'Use 2pi divided by the coefficient B. Enter an exact value using pi.');
+  if(!(minRight&&maxRight&&periodRight)){
+    byId('graph-panel').hidden=true;axisData=null;return;
+  }
+  axisData={min,max,period:period[0]*Math.PI/period[1]};
+  resetPoints();byId('graph-panel').hidden=false;drawGraph();
+}
+const px=index=>64+108*index;
+function py(y){return 308-(y-axisData.min)*256/(axisData.max-axisData.min);}
+function svgMathLabel(n,d,x,y){
+  const text=piLabel(n,d,false),[top,bottom]=text.split('/');
+  const numeratorWidth=[...top].reduce((width,character)=>width+(character==='π'?10:character==='-'?6:8.5),0);
+  const barHalfWidth=Math.max(numeratorWidth,(bottom?.length??0)*8.5)/2+1.5;
+  return '<g transform="translate('+x+' '+y+')" text-anchor="middle" font-family="serif" font-size="17">'+
+    (bottom?'<text y="-5">'+top+'</text><path d="M-'+barHalfWidth+' 0H'+barHalfWidth+'" stroke="currentColor"/><text y="15">'+bottom+'</text>':'<text y="6">'+top+'</text>')+'</g>';
+}
+function drawGraph(){
+  if(!axisData)return;
+  let grid='';
+  for(let y=axisData.min;y<=axisData.max;y++){
+    grid+='<path d="M64 '+py(y)+'H496" stroke="'+(y===0?'#25312f':'#dce3df')+'" stroke-width="'+(y===0?2:1)+'"/>'+
+      '<text x="51" y="'+(py(y)+5)+'" text-anchor="end">'+y+'</text>';
+  }
+  for(let index=0;index<5;index++){
+    const [n,d]=pointAngle(index);
+    grid+='<path d="M'+px(index)+' 52V308" stroke="'+(n===0?'#25312f':'#c6d1ca')+'" stroke-width="'+(n===0?2:1)+'"/>'+
+      svgMathLabel(n,d,px(index),337);
+    if(points[index]!==null)grid+='<circle cx="'+px(index)+'" cy="'+py(points[index])+'" r="6" fill="#24558c" stroke="white" stroke-width="1.5"/>';
+  }
+  if(showCurve){
+    let path='';
+    for(let i=0;i<=240;i++){
+      const angle=2*Math.PI*i/240;
+      const y=current.D+current.sign*current.A*Math[current.fn](angle);
+      path+=(i?' L':'M')+px(4*i/240)+' '+py(y);
+    }
+    grid+='<path d="'+path+'" fill="none" stroke="#285b45" stroke-width="3"/>';
+  }
+  if(keyboardCursor)grid+='<circle cx="'+px(cursorIndex)+'" cy="'+py(cursorY)+'" r="10" fill="none" stroke="#b87f20" stroke-dasharray="3 2" stroke-width="2"/>';
+  byId('graph').innerHTML='<g font-family="system-ui,sans-serif" font-size="16" fill="#25312f">'+grid+
+    '<text x="45" y="36" font-family="serif" font-style="italic" font-size="19">y</text><text x="280" y="379" text-anchor="middle"><tspan font-family="serif" font-style="italic" font-size="19">x</tspan><tspan> (radians)</tspan></text></g>';
+  byId('graph').setAttribute('aria-label','One period from '+piLabel(...pointAngle(0),false)+' to '+piLabel(...pointAngle(4),false)+' radians; y from '+axisData.min+' to '+axisData.max+'.');
+  byId('selection').textContent=points.filter(point=>point!==null).length+' of 5 points selected.'+
+    (keyboardCursor?' Cursor on vertical line '+(cursorIndex+1)+', y = '+cursorY+'.':'');
+}
+function selectPoint(index,y){
+  if(!axisData||index<0||index>4||y<axisData.min||y>axisData.max)return;
+  points[index]=y;showCurve=false;byId('graph-feedback').textContent='';drawGraph();
+}
+function checkGraph(){
+  const target=byId('graph-feedback');
+  if(points.some(point=>point===null)){
+    target.className='feedback input';target.textContent='Select one point on each of the five vertical lines.';return;
+  }
+  const count=points.filter((value,index)=>value===current.levels[index]).length;
+  showCurve=count===5;
+  target.className='feedback '+(showCurve?'good':'bad');
+  target.textContent=showCurve?'Correct!':count+' of 5 points are correct. Start with the sine or cosine pattern, then apply the reflection, amplitude and vertical shift.';
+  drawGraph();
+}
+function showSolution(){
+  const q=current,target=byId('solution');target.replaceChildren();
+  function step(title,latex,plain=latex,formattedTitle){
+    const heading=document.createElement('strong');heading.className='final-heading';
+    if(formattedTitle){
+      const angle=document.createElement('span');
+      render(angle,'\\boldsymbol{'+formattedTitle.angle+'}',piLabel(Math.abs(q.C),2,false));
+      heading.append('Shift ',angle,' '+formattedTitle.direction);
+    } else heading.textContent=title;
+    const line=document.createElement('p');render(line,latex,plain);target.append(heading,line);
+  }
+  step('Start with the basic graph','y=\\'+q.fn+'(x)');
+  if(q.sign<0)step('Reflect across the x-axis',equation({...q,A:1,B:1,C:0,D:0}));
+  if(q.A!==1)step('Stretch vertically by a factor of '+q.A,equation({...q,B:1,C:0,D:0}));
+  if(q.B!==1)step('Compress horizontally to '+(q.B===2?'half':'one third')+' of the original width',equation({...q,C:0,D:0}));
+  if(q.C!==0)step('Shift '+piLabel(Math.abs(q.C),2,false)+' '+(q.C>0?'left':'right'),equation({...q,D:0}),undefined,
+    {angle:piLabel(Math.abs(q.C),2),direction:q.C>0?'left':'right'});
+  if(q.D!==0)step('Shift '+Math.abs(q.D)+' '+(q.D>0?'up':'down'),equation(q));
+  step('Minimum and maximum',
+    'y_{\\min}='+q.D+'-'+q.A+'='+q.min+'\\quad y_{\\max}='+q.D+'+'+q.A+'='+q.max,
+    'Minimum = '+q.min+', maximum = '+q.max);
+  step('Find the period','T=\\frac{2\\pi}{'+q.B+'}='+piLabel(2,q.B),'Period = '+piLabel(2,q.B,false));
+  step('Divide the period into four equal steps','\\frac{T}{4}='+piLabel(1,2*q.B),'Quarter period = '+piLabel(1,2*q.B,false));
+  const explanation=document.createElement('p');
+  explanation.textContent='Start where the expression inside the function is zero. Use the five basic '+q.fn+' values, then multiply by the signed amplitude and add the vertical shift.';
+  target.append(explanation);
+  const table=document.createElement('table');
+  const caption=document.createElement('caption');caption.textContent='Five points over one period';table.append(caption);
+  for(const [rowIndex,heading] of ['x','y'].entries()){
+    const row=document.createElement('tr'),label=document.createElement('th');label.scope='row';render(label,heading);row.append(label);
+    for(let i=0;i<5;i++){
+      const cell=document.createElement('td');render(cell,rowIndex===0?piLabel(...pointAngle(i)):String(q.levels[i]));row.append(cell);
+    }
+    table.append(row);
+  }
+  target.append(table);
+  if(!axisData){axisData={min:q.min,max:q.max,period:2*Math.PI/q.B};resetPoints();}
+  byId('graph-panel').hidden=false;showCurve=true;drawGraph();
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('starter-form').addEventListener('submit',event=>{event.preventDefault();checkStarters();});
+  for(const key of ['minimum','maximum','period'])byId(key).addEventListener('input',()=>{
+    axisData=null;byId('graph-panel').hidden=true;byId(key+'-feedback').textContent='';
+    byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+  });
+  const graph=byId('graph');
+  graph.addEventListener('click',event=>{
+    if(!axisData)return;
+    const point=graph.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
+    const local=point.matrixTransform(graph.getScreenCTM().inverse());
+    if(local.x<48||local.x>512||local.y<44||local.y>316)return;
+    const index=Math.round((local.x-64)/108),y=Math.round(axisData.min+(308-local.y)*(axisData.max-axisData.min)/256);
+    keyboardCursor=false;selectPoint(index,y);
+  });
+  graph.addEventListener('keydown',event=>{
+    if(!axisData)return;
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){
+      event.preventDefault();keyboardCursor=true;
+      cursorIndex=Math.max(0,Math.min(4,cursorIndex+(event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0)));
+      cursorY=Math.max(axisData.min,Math.min(axisData.max,cursorY+(event.key==='ArrowUp'?1:event.key==='ArrowDown'?-1:0)));
+      drawGraph();
+    }else if(event.key==='Enter'||event.key===' '){event.preventDefault();selectPoint(cursorIndex,cursorY);}
+  });
+  byId('check-points').addEventListener('click',checkGraph);
+  byId('reset-points').addEventListener('click',()=>{resetPoints();drawGraph();});
+  byId('next').addEventListener('click',newQuestion);
+  byId('show-solution').addEventListener('click',showSolution);
+  newQuestion();
+});
+</script>
+</body>
+</html>

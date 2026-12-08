@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piecewise Functions | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 24px;font-size:24px}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:5px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Piecewise Functions</h1>
+  <p class="prompt" id="prompt">Evaluate the function at the given value. Give your answer as an integer.</p>
+  <div id="question" class="terms"></div>
+  <p id="evaluate" class="prompt"></p>
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="Your answer" autocomplete="off" placeholder="Your answer">
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+const coefficients=[-6,-5,-4,-3,-2,-1,1,2,3,4,5,6];
+let current;
+
+function polynomial() {
+  const degree=choose([0,1,2,3]);
+  const count=degree===0?1:choose([1,2]);
+  const powers=[degree];
+  if(count===2)powers.push(choose(Array.from({length:degree},(_,index)=>index)));
+  return powers.map(power=>({power,coefficient:choose(coefficients)}));
+}
+
+function intervalCondition(question,index,variable='x',latex=true) {
+  const {cuts,rightInclusive}=question;
+  const less=latex?'\\leq ':'≤ ';
+  const parts=[];
+  if(index>0)parts.push(cuts[index-1]+(rightInclusive[index-1]?less:'<')+variable);
+  if(index<cuts.length){
+    const relation=rightInclusive[index]?'<':less;
+    parts.push((index>0?'':variable)+relation+cuts[index]);
+  }
+  return parts.join('');
+}
+
+function contains(question,index,x) {
+  const {cuts,rightInclusive}=question;
+  const above=index===0 || (rightInclusive[index-1]?x>=cuts[index-1]:x>cuts[index-1]);
+  const below=index===cuts.length || (rightInclusive[index]?x<cuts[index]:x<=cuts[index]);
+  return above&&below;
+}
+
+function generateQuestion() {
+  const count=choose([2,3]);
+  const first=choose([-2,-1,0,1]);
+  const cuts=count===2?[first]:[first,first+choose([2,3])];
+  const rightInclusive=cuts.map(()=>choose([true,false]));
+  const pieces=[];
+  for(let i=0;i<count;i++){
+    let terms=polynomial();
+    while(pieces.some(piece=>format(piece)===format(terms)))terms=polynomial();
+    pieces.push(terms);
+  }
+  const question={pieces,cuts,rightInclusive};
+  const selected=choose(Array.from({length:count},(_,i)=>i));
+  const candidates=Array.from({length:11},(_,i)=>i-5).filter(x=>contains(question,selected,x));
+  const boundaries=candidates.filter(x=>cuts.includes(x));
+  const x=choose(boundaries.length && Math.random()<0.5?boundaries:candidates);
+  const terms=pieces[selected];
+  const answer=terms.reduce((sum,{power,coefficient})=>sum+coefficient*x**power,0);
+  return {...question,selected,terms,x,answer};
+}
+
+function format(terms,stage='function',x=0) {
+  return terms.map(({power,coefficient},index)=>{
+    const sign=coefficient<0?'-':index?'+':'';
+    const magnitude=Math.abs(coefficient);
+    if(power===0) return sign+magnitude;
+    if(stage==='products') {
+      const value=coefficient*x**power;
+      return (value<0?'-':index?'+':'')+Math.abs(value);
+    }
+    if(stage==='powers') {
+      const value=x**power;
+      return sign+magnitude+'\\times '+(value<0?'('+value+')':value);
+    }
+    const base=stage==='substitution'?'('+x+')':'x';
+    const exponent=power===1?'':'^{'+power+'}';
+    if(stage==='substitution') return sign+magnitude+'\\times '+base+exponent;
+    return sign+(magnitude===1?'':magnitude)+base+exponent;
+  }).join('');
+}
+
+function render(target,latex,plain=latex) {
+  if(window.katex) window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain.replace(/\\times /g,' × ').replace(/[{}]/g,'');
+}
+
+function assess(text,question) {
+  const input=text.trim().replace(/[−–]/g,'-');
+  if(!/^[+-]?\d+$/.test(input)) return ['input','Enter your answer as a single integer.'];
+  if(Number(input)===question.answer) return ['good','Correct!'];
+  return ['bad','Not quite. Check which interval contains the given value, including whether its endpoint is included. Then substitute into that piece of the function.'];
+}
+
+function newQuestion() {
+  let next=generateQuestion();
+  while(current && next.x===current.x && format(next.terms)===format(current.terms)) next=generateQuestion();
+  current=next;
+  const cases=current.pieces.map((terms,index)=>format(terms)+' & '+intervalCondition(current,index)).join('\\\\');
+  const plain=current.pieces.map((terms,index)=>format(terms)+' if '+intervalCondition(current,index,'x',false)).join('; ');
+  render(byId('question'),'f(x)=\\begin{cases}'+cases+'\\end{cases}',plain);
+  const instruction=byId('evaluate');
+  instruction.replaceChildren();
+  const requested=document.createElement('span');
+  render(requested,'f('+current.x+')');
+  instruction.append('Find ',requested,'.');
+  byId('answer').setAttribute('aria-label','Value of f('+current.x+')');
+  byId('answer').value='';
+  byId('feedback').textContent='';
+  byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+}
+
+function showSolution() {
+  const {terms,x,answer}=current;
+  const target=byId('solution');
+  target.replaceChildren();
+  function step(title,expression) {
+    const heading=document.createElement('strong');
+    heading.className='final-heading';
+    if(title==='Substitute '+x+' for x') {
+      const variable=document.createElement('span');
+      render(variable,'x');
+      heading.append('Substitute '+x+' for ',variable);
+    } else {
+      heading.textContent=title;
+    }
+    const line=document.createElement('p');
+    render(line,'f('+x+')='+expression);
+    target.append(heading,line);
+  }
+  const selectionHeading=document.createElement('strong');
+  selectionHeading.className='final-heading';
+  selectionHeading.textContent='Choose the interval containing the given value';
+  const piece=document.createElement('p');
+  render(piece,'\\text{When }x='+x+',\\quad f(x)='+format(terms),
+    'When x = '+x+', f(x) = '+format(terms));
+  target.append(selectionHeading,piece);
+  step('Substitute '+x+' for x',format(terms,'substitution',x));
+  if(terms.some(term=>term.power>1)) step('Evaluate the powers',format(terms,'powers',x));
+  if(terms.some(term=>term.power>0)) step('Multiply the terms',format(terms,'products',x));
+  step('Final answer',String(answer));
+  target.hidden=false;
+  byId('show-solution').setAttribute('aria-expanded','true');
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('answer').inputMode='numeric';
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();
+    const [kind,message]=assess(byId('answer').value,current);
+    byId('feedback').className='feedback '+kind;
+    byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);
+  newQuestion();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Composite Functions | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 24px;font-size:28px}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:5px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+<style>
+.preview-label{display:block;font-size:12px;color:#68736d}
+#preview{font-size:21px;min-height:56px;padding:12px 0;overflow-x:auto;overflow-y:hidden}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Composite Functions</h1>
+  <p class="prompt" id="prompt">Find <span id="composition-prompt"></span>. Give an expression in terms of x.</p>
+  <div class="terms"><div id="f-function"></div><div id="g-function"></div></div>
+
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="Composite function expression" aria-describedby="hint" autocomplete="off" placeholder="Your expression">
+      <div><span class="preview-label">Preview</span><div id="preview"></div></div>
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <p id="hint" class="prompt">Enter the expression only. Use ^ for powers, brackets, sin(x), cos(x), ln(x), and e^(x). Trigonometric functions use radians.</p>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current;
+function polynomialFunction(){
+  return {kind:'poly',a:choose([-3,-2,-1,1,2,3]),b:choose([-3,-2,-1,0,1,2,3]),n:choose([1,1,2])};
+}
+function functionText(fn,input='x',latex=false){
+  if(fn.kind!=='poly'){
+    if(fn.kind==='exp')return latex?'e^{'+input+'}':'e^('+input+')';
+    return (latex?'\\':'')+fn.kind+'('+input+')';
+  }
+  const base=input==='x'?'x':'('+input+')';
+  return (fn.a===1?'':fn.a===-1?'-':fn.a)+(fn.n===1?base:base+(latex?'^{'+fn.n+'}':'^'+fn.n))+
+    (fn.b>0?'+'+fn.b:fn.b<0?fn.b:'');
+}
+function generateQuestion(){
+  let f=polynomialFunction(),g=polynomialFunction();
+  if(Math.random()<0.3){
+    const special={kind:choose(['sin','cos','ln','exp'])};
+    if(Math.random()<0.5)f=special;else g=special;
+  }
+  const outerName=choose(['f','g']),innerName=outerName==='f'?'g':'f';
+  const outer=outerName==='f'?f:g,inner=innerName==='f'?f:g;
+  if(outer.kind==='ln' && inner.kind==='poly' && inner.n===2 && inner.a<0 && inner.b<=0){
+    inner.b=choose([1,2,3]);
+  }
+  return {f,g,outer,inner,outerName,innerName,
+    requested:outerName+'('+innerName+'(x))',
+    expression:functionText(outer,functionText(inner)),
+    signature:JSON.stringify([f,g,outerName])};
+}
+function render(target,latex,plain=latex){
+  if(window.katex)window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+function gcd(a,b){while(b)[a,b]=[b,a%b];return a<0n?-a:a;}
+function rational(n,d=1n){
+  if(!d)throw Error('A denominator cannot be zero.');
+  const divisor=gcd(n,d)*(d<0n?-1n:1n);return [n/divisor,d/divisor];
+}
+const addR=(a,b)=>rational(a[0]*b[1]+b[0]*a[1],a[1]*b[1]);
+const mulR=(a,b)=>rational(a[0]*b[0],a[1]*b[1]);
+function numberModel(value){return value[0]?new Map([['[]',value]]):new Map();}
+function signature(model){return JSON.stringify([...model].sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>[key,value.map(String)]));}
+function atomModel(atom){return new Map([[JSON.stringify([[atom,1]]),[1n,1n]]]);}
+function scale(model,value){return new Map([...model].map(([key,c])=>[key,mulR(c,value)]).filter(([,c])=>c[0]));}
+function add(left,right,sign=1n){
+  const result=new Map(left);
+  for(const [key,c] of right){
+    const value=addR(result.get(key)??[0n,1n],[sign*c[0],c[1]]);
+    if(value[0])result.set(key,value);else result.delete(key);
+  }
+  return result;
+}
+function multiply(left,right){
+  const result=new Map();
+  for(const [a,ac] of left)for(const [b,bc] of right){
+    const factors=new Map(JSON.parse(a));
+    for(const [atom,power] of JSON.parse(b))factors.set(atom,(factors.get(atom)??0)+power);
+    const key=JSON.stringify([...factors].sort(([x],[y])=>x.localeCompare(y)));
+    const value=addR(result.get(key)??[0n,1n],mulR(ac,bc));
+    if(value[0])result.set(key,value);else result.delete(key);
+    if(result.size>64)throw Error('Simplify your expression before entering it.');
+  }
+  return result;
+}
+function constantValue(model){
+  return [...model.keys()].every(key=>key==='[]')?(model.get('[]')??[0n,1n]):null;
+}
+function functionModel(name,model){return atomModel(name+':'+signature(model));}
+function parse(text){
+  const source=text.trim().replace(/[−–]/g,'-').replace(/\s/g,'');
+  if(!source||source.length>200)throw Error('Enter an expression for the composite function.');
+  const tokens=source.match(/sin|cos|ln|exp|x|e|\d+(?:\.\d+)?|[()+*/^−-]/g)??[];
+  if(tokens.join('')!==source||tokens.length>120)throw Error('Use x, numbers, brackets, powers, sin, cos, ln, or e.');
+  let index=0;
+  function atom(){
+    const token=tokens[index++];
+    if(token==='x')return {model:atomModel('x'),tex:'x'};
+    if(token==='e')return {model:functionModel('exp',numberModel([1n,1n])),tex:'e',baseE:true};
+    if(/^\d/.test(token??'')){
+      if(token.replace('.','').length>6)throw Error('Use smaller numerical values.');
+      const [whole,decimal='']=token.split('.');
+      return {model:numberModel(rational(BigInt(whole+decimal),10n**BigInt(decimal.length))),tex:token};
+    }
+    if(token==='('||['sin','cos','ln','exp'].includes(token)){
+      const fn=token!=='(';
+      if(fn&&tokens[index++]!=='(')throw Error('Use brackets after a function name.');
+      const value=sum();
+      if(tokens[index++]!==')')throw Error('Check your brackets.');
+      return fn?{model:functionModel(token,value.model),tex:token==='exp'?'e^{'+value.tex+'}':'\\'+token+'\\left('+value.tex+'\\right)'}:
+        {model:value.model,tex:'\\left('+value.tex+'\\right)'};
+    }
+    throw Error('Finish your expression and check the brackets.');
+  }
+  function power(){
+    const base=atom();
+    if(tokens[index]!=='^')return base;
+    index++;
+    const exponent=unary();
+    if(base.baseE)return {model:functionModel('exp',exponent.model),tex:'e^{'+exponent.tex+'}'};
+    const value=constantValue(exponent.model);
+    if(!value||value[1]!==1n||value[0]<0n||value[0]>6n)throw Error('Use a whole-number power from 0 to 6.');
+    let model=numberModel([1n,1n]);
+    for(let n=0n;n<value[0];n++)model=multiply(model,base.model);
+    return {model,tex:base.tex+'^{'+exponent.tex+'}'};
+  }
+  function unary(){
+    if(tokens[index]==='+'||tokens[index]==='-'){
+      const sign=tokens[index++],value=unary();
+      return {model:scale(value.model,[sign==='-'?-1n:1n,1n]),tex:sign+'\\left('+value.tex+'\\right)'};
+    }
+    return power();
+  }
+  function product(){
+    let left=unary();
+    while(index<tokens.length){
+      let op=tokens[index];
+      if(op==='*'||op==='/')index++;
+      else if(op==='('||['x','e','sin','cos','ln','exp'].includes(op)||/^\d/.test(op))op='*';
+      else break;
+      const right=unary();
+      let model;
+      if(op==='/'){
+        const divisor=constantValue(right.model);
+        if(!divisor)throw Error('Use a numerical denominator.');
+        model=scale(left.model,rational(divisor[1],divisor[0]));
+      }else model=multiply(left.model,right.model);
+      left={model,tex:op==='/'?'\\frac{'+left.tex+'}{'+right.tex+'}':left.tex+'\\times '+right.tex};
+    }
+    return left;
+  }
+  function sum(){
+    let left=product();
+    while(tokens[index]==='+'||tokens[index]==='-'){
+      const op=tokens[index++],right=product();
+      left={model:add(left.model,right.model,op==='-'?-1n:1n),tex:left.tex+op+right.tex};
+    }
+    return left;
+  }
+  const answer=sum();
+  if(index!==tokens.length)throw Error('Check your brackets.');
+  return answer;
+}
+function assess(text,q){
+  try{
+    const actual=parse(text).model,expected=parse(q.expression).model;
+    return signature(actual)===signature(expected)?['good','Correct!']:
+      ['bad','Not quite. Check the order of the functions and replace every x in the outer function with the whole inner expression.'];
+  }catch(error){return ['input',error.message];}
+}
+function expandedPolynomial(model){
+  const terms=[...model].map(([key,value])=>{
+    const factors=JSON.parse(key);
+    return {power:factors.length?factors[0][1]:0,coefficient:Number(value[0])/Number(value[1])};
+  }).sort((a,b)=>b.power-a.power);
+  return terms.map(({power,coefficient},i)=>(coefficient<0?'-':i?'+':'')+
+    (power&&Math.abs(coefficient)===1?'':Math.abs(coefficient))+
+    (power===0?'':power===1?'x':'x^{'+power+'}')).join('')||'0';
+}
+function newQuestion(){
+  let next=generateQuestion();while(next.signature===current?.signature)next=generateQuestion();current=next;
+  render(byId('composition-prompt'),current.requested);
+  render(byId('f-function'),'f(x)='+functionText(current.f,'x',true));
+  render(byId('g-function'),'g(x)='+functionText(current.g,'x',true));
+  byId('answer').value='';byId('preview').textContent='';byId('feedback').textContent='';
+  byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+}
+function showSolution(){
+  const {outer,inner,outerName,innerName,requested,expression}=current;
+  const target=byId('solution');target.replaceChildren();
+  function step(title,latex){
+    const heading=document.createElement('strong');heading.className='final-heading';heading.textContent=title;
+    const line=document.createElement('p');render(line,latex);target.append(heading,line);
+  }
+  step('Start with the outer function',outerName+'(x)='+functionText(outer,'x',true));
+  step('Substitute the inner function into the outer function',
+    requested+'='+functionText(outer,innerName+'(x)',true));
+  step('Replace the inner function with its expression',
+    requested+'='+functionText(outer,functionText(inner,'x',true),true));
+  const polynomial=outer.kind==='poly'&&inner.kind==='poly';
+  const result=polynomial?expandedPolynomial(parse(expression).model):functionText(outer,functionText(inner,'x',true),true);
+  step('Final answer',requested+'='+result);
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('answer').addEventListener('input',()=>{
+    try{const answer=parse(byId('answer').value);render(byId('preview'),answer.tex,byId('answer').value);}
+    catch{byId('preview').textContent='';}
+  });
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();const [kind,message]=assess(byId('answer').value,current);
+    byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+</script>
+</body>
+</html>

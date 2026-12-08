@@ -42,28 +42,38 @@ button[type=submit]{background:#285b45;border-color:#285b45;color:#fff}
 .preview.empty{font:13px/1.5 system-ui,sans-serif;color:#68736d}
 .preview-label{display:block;font-size:12px;color:#68736d}
 @media(max-width:480px){main{padding:22px 16px}button{font-size:14px}.preview{font-size:19px}.answer-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.answer-row input{width:100%}}
+[hidden]{display:none!important}
+.question-types{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.question-types button[aria-pressed="true"]{background:#285b45;border-color:#285b45;color:white}
 </style>
 </head>
 <body><main aria-label="Multiple-variable index laws practice"><a class="back-link" href="index.html">← Skill Builder</a><h1>Index Laws - Multiple Variables</h1>
-<section aria-label="Multiplication"><h2>1. Multiplying terms</h2><p class="prompt">Simplify.</p><div id="question" class="math"></div>
+<div class="question-types" role="group" aria-label="Question type">
+  <button type="button" data-question="multiply-panel" aria-controls="multiply-panel" aria-pressed="true">Multiplying terms</button>
+  <button type="button" data-question="divide-panel" aria-controls="divide-panel" aria-pressed="false">Simplifying fractions</button>
+  <button type="button" data-question="fraction-multiply-panel" aria-controls="fraction-multiply-panel" aria-pressed="false">Multiplying fractions</button>
+  <button type="button" data-question="fraction-divide-panel" aria-controls="fraction-divide-panel" aria-pressed="false">Dividing fractions</button>
+  <button type="button" data-question="mixed" aria-controls="multiply-panel divide-panel fraction-multiply-panel fraction-divide-panel" aria-pressed="false">Mixed questions</button>
+</div>
+<section id="multiply-panel" aria-label="Multiplication"><h2>1. Multiplying terms</h2><p class="prompt">Simplify.</p><div id="question" class="math"></div>
 <form id="form"><div class="answer-row"><input id="answer" aria-label="Your answer" aria-describedby="hint feedback" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 6x^2y^3z"><div><span class="preview-label">Preview</span><div id="preview" class="preview empty" aria-live="polite">Your formatted answer</div></div></div><div class="actions"><button type="submit">Check Answer</button><button type="button" id="next">New Question</button><button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button></div></form>
 <p id="hint" class="instructions">Use ^ for powers (e.g. 6x^2y^3z)</p>
 <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
 <div id="solution" class="solution" hidden><div id="solution-answer" class="solution-answer"></div><div id="working" class="working"></div></div>
 <p id="render-status" hidden></p>
-</section><section class="divide" aria-label="Division"><h2>2. Simplifying fractions</h2><p class="prompt">Simplify. Assume x, y and z are nonzero.</p><p class="instructions"><strong>Your denominator must be in brackets. Answer using only positive powers.</strong></p><div id="division-question" class="math"></div>
+</section><section id="divide-panel" class="divide" aria-label="Division" hidden><h2>2. Simplifying fractions</h2><p class="prompt">Simplify. Assume x, y and z are nonzero.</p><p class="instructions"><strong>Your denominator must be in brackets. Answer using only positive powers.</strong></p><div id="division-question" class="math"></div>
 <form id="division-form"><div class="answer-row"><input id="division-answer" aria-label="Your answer" aria-describedby="division-hint division-feedback" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 2x/(3y^2)"><div><span class="preview-label">Preview</span><div id="division-preview" class="preview empty" aria-live="polite">Your formatted answer</div></div></div><div class="actions"><button type="submit">Check Answer</button><button type="button" id="division-next">New Question</button><button type="button" id="division-show-solution" aria-controls="division-solution" aria-expanded="false">Show Solution</button></div></form>
 <p id="division-hint" class="instructions">Use ^ for powers and / for fractions (e.g. 3x^2/(4yz))</p>
 <div id="division-feedback" class="feedback" role="status" aria-live="polite"></div>
 <div id="division-solution" class="solution" hidden><div id="division-solution-answer" class="solution-answer"></div><div id="division-working" class="working"></div></div>
 <p id="division-render-status" hidden></p>
-</section><section class="divide" aria-label="Multiplication of fractions"><h2>3. Multiplying fractions</h2><p class="prompt">Simplify. Assume x, y and z are nonzero.</p><p class="instructions"><strong>Your denominator must be in brackets. Answer using only positive powers.</strong></p><div id="fraction-multiply-question" class="math"></div>
+</section><section id="fraction-multiply-panel" class="divide" aria-label="Multiplication of fractions" hidden><h2>3. Multiplying fractions</h2><p class="prompt">Simplify. Assume x, y and z are nonzero.</p><p class="instructions"><strong>Your denominator must be in brackets. Answer using only positive powers.</strong></p><div id="fraction-multiply-question" class="math"></div>
 <form id="fraction-multiply-form"><div class="answer-row"><input id="fraction-multiply-answer" aria-label="Your answer" aria-describedby="fraction-multiply-hint fraction-multiply-feedback" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 2x/(3y^2)"><div><span class="preview-label">Preview</span><div id="fraction-multiply-preview" class="preview empty" aria-live="polite">Your formatted answer</div></div></div><div class="actions"><button type="submit">Check Answer</button><button type="button" id="fraction-multiply-next">New Question</button><button type="button" id="fraction-multiply-show-solution" aria-controls="fraction-multiply-solution" aria-expanded="false">Show Solution</button></div></form>
 <p id="fraction-multiply-hint" class="instructions">Use ^ for powers and / for fractions (e.g. 3x^2/(4yz))</p>
 <div id="fraction-multiply-feedback" class="feedback" role="status" aria-live="polite"></div>
 <div id="fraction-multiply-solution" class="solution" hidden><div id="fraction-multiply-solution-answer" class="solution-answer"></div><div id="fraction-multiply-working" class="working"></div></div>
 <p id="fraction-multiply-render-status" hidden></p>
-</section><section class="divide" aria-label="Division of fractions"><h2>4. Dividing fractions</h2><p class="prompt">Simplify. Assume x, y and z are nonzero.</p><p class="instructions"><strong>Your denominator must be in brackets. Answer using only positive powers.</strong></p><div id="fraction-divide-question" class="math"></div>
+</section><section id="fraction-divide-panel" class="divide" aria-label="Division of fractions" hidden><h2>4. Dividing fractions</h2><p class="prompt">Simplify. Assume x, y and z are nonzero.</p><p class="instructions"><strong>Your denominator must be in brackets. Answer using only positive powers.</strong></p><div id="fraction-divide-question" class="math"></div>
 <form id="fraction-divide-form"><div class="answer-row"><input id="fraction-divide-answer" aria-label="Your answer" aria-describedby="fraction-divide-hint fraction-divide-feedback" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 2x/(3y^2)"><div><span class="preview-label">Preview</span><div id="fraction-divide-preview" class="preview empty" aria-live="polite">Your formatted answer</div></div></div><div class="actions"><button type="submit">Check Answer</button><button type="button" id="fraction-divide-next">New Question</button><button type="button" id="fraction-divide-show-solution" aria-controls="fraction-divide-solution" aria-expanded="false">Show Solution</button></div></form>
 <p id="fraction-divide-hint" class="instructions">Use ^ for powers and / for fractions (e.g. 3x^2/(4yz))</p>
 <div id="fraction-divide-feedback" class="feedback" role="status" aria-live="polite"></div>
@@ -208,12 +218,16 @@ function assessAnswer(q,text){
   if(!isSimplified(text))return {kind:'close',text:'You’re close! Your answer is equivalent to the correct answer. Check that your answer is fully simplified.'};
   return {kind:'good',text:'Correct!'};
 }
+let mixedMode=false;
+let showMixedQuestion;
+const activityControls=new Map();
 function mountActivity(prefix,type){
 const $=id=>document.getElementById(prefix+id);
 function renderMath(target,latex){if(window.katex)window.katex.render(latex,target,{throwOnError:false,output:'htmlAndMathml'});else target.textContent=latex;}
 let current;
 function updatePreview(){const target=$('preview');target.className='preview';if(!$('answer').value.trim()){target.textContent='Your formatted answer';target.className+=' empty';return;}try{renderMath(target,parseExpression($('answer').value).tex);}catch(error){target.textContent='Keep typing an expression, such as 6x^2y^3z.';target.className+=' empty';}}
 function newQuestion(){current=generateQuestion(type);renderMath($('question'),current.latex);$('answer').value='';updatePreview();$('feedback').textContent='';$('feedback').className='feedback';$('solution').hidden=true;$('show-solution').setAttribute('aria-expanded','false');$('solution-answer').textContent='';$('working').textContent='';}
+activityControls.set(type,{newQuestion,focus:()=>$('answer').focus()});
 function renderWorking(text,target=$('working')){
   text=colonSpacing(text);
   target.textContent='';
@@ -308,7 +322,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(!window.katex){$('render-status').hidden=false;$('render-status').textContent='Connect to the internet and reload for maths formatting.';}
   $('form').addEventListener('submit',event=>{event.preventDefault();try{const verdict=assessAnswer(current,$('answer').value);displayFeedback($('feedback'),verdict.kind,verdict.text);}catch(error){displayFeedback($('feedback'),'input',error.message);}});
   $('answer').addEventListener('input',updatePreview);
-  $('next').addEventListener('click',()=>{newQuestion();$('answer').focus();});
+  $('next').addEventListener('click',()=>{
+    if(mixedMode) showMixedQuestion();
+    else {newQuestion();$('answer').focus();}
+  });
   $('show-solution').addEventListener('click',showSolution);
   newQuestion();
 });
@@ -318,4 +335,31 @@ mountActivity('','multiply');
 mountActivity('division-','divide');
 mountActivity('fraction-multiply-','fraction-multiply');
 mountActivity('fraction-divide-','fraction-divide');
+window.addEventListener('DOMContentLoaded',()=>{
+  const buttons=[...document.querySelectorAll('[data-question]')];
+  const types=['multiply','divide','fraction-multiply','fraction-divide'];
+  const typeButtons=buttons.filter(button=>button.dataset.question!=='mixed');
+  function showPanel(panel){
+    for(const button of typeButtons){
+      document.getElementById(button.dataset.question).hidden=button.dataset.question!==panel;
+    }
+  }
+  showMixedQuestion=()=>{
+    const index=Math.floor(Math.random()*types.length);
+    showPanel(typeButtons[index].dataset.question);
+    const activity=activityControls.get(types[index]);
+    activity.newQuestion();
+    activity.focus();
+  };
+  for(const button of buttons){
+    button.addEventListener('click',()=>{
+      mixedMode=button.dataset.question==='mixed';
+      for(const option of buttons){
+        option.setAttribute('aria-pressed',String(option===button));
+      }
+      if(mixedMode) showMixedQuestion();
+      else showPanel(button.dataset.question);
+    });
+  }
+});
 </script></body></html>

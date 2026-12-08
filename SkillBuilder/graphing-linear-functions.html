@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Graphing Linear Functions (y=mx) | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 28px;font-size:28px}
+.join{font-size:15px;color:#58645f}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;overflow-x:auto;overflow-y:hidden;line-height:1.8}
+.preview-label+span{display:block;min-height:48px;padding:10px 0}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+.preview-label{display:block;font-size:12px;color:#68736d}
+</style>
+<style>
+#graph{display:block;width:100%;max-width:480px;height:auto;cursor:crosshair;touch-action:manipulation}
+.selection{font-size:15px;margin:8px 0}
+.hint{font-size:13px;color:#58645f}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Graphing Linear Functions (<span id="title-equation">y=mx</span>)</h1>
+  <p class="prompt">Select any two points on the grid that the line passes through. A straight line will appear through your points.</p>
+  <p class="prompt">To change a point, select it again to remove it, then choose a new point.</p>
+  <div id="question" class="terms"></div>
+  <svg id="graph" viewBox="0 0 480 672" tabindex="0" role="img" aria-label="Coordinate grid with x from minus 4 to 4 and y from minus 12 to 12" aria-describedby="graph-hint selection"></svg>
+  <p id="selection" class="selection" role="status">Select two points.</p>
+  <p id="graph-hint" class="hint">You can also use the arrow keys to move the cursor and Enter to select a point.</p>
+  <div class="actions">
+    <button type="button" id="check" style="background:#285b45;color:white;border-color:#285b45">Check Answer</button>
+    <button type="button" id="next">New Question</button>
+    <button type="button" id="reset">Reset Graph</button>
+    <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+  </div>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const slopes = [-4,-3,-2,-1,1,2,3,4];
+let current;
+let points = [];
+let revealed = false;
+let cursor = {x:0,y:0};
+let keyboardCursor = false;
+const pixelX = x => 240+48*x;
+const pixelY = y => 336-24*y;
+
+function equation(m) {
+  const coefficient = m === 1 ? '' : m === -1 ? '-' : String(m);
+  return coefficient+'x';
+}
+
+function render(target,latex,plain=latex) {
+  if(window.katex) window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+
+function drawGraph() {
+  let grid = '';
+  for(let x=-4;x<=4;x++) {
+    grid += '<path d="M'+pixelX(x)+' 48V624" stroke="'+(x===0 ? '#25312f' : '#dce3df')+'" stroke-width="'+(x===0 ? 2 : 1)+'"/>';
+    if(x!==0) grid += '<text x="'+pixelX(x)+'" y="353" text-anchor="middle">'+x+'</text>';
+  }
+  for(let y=-12;y<=12;y++) {
+    grid += '<path d="M48 '+pixelY(y)+'H432" stroke="'+(y===0 ? '#25312f' : '#dce3df')+'" stroke-width="'+(y===0 ? 2 : 1)+'"/>';
+    if(y!==0) grid += '<text x="229" y="'+(pixelY(y)+4)+'" text-anchor="end">'+y+'</text>';
+  }
+  grid += '<text x="446" y="332">x</text><text x="248" y="33">y</text>';
+  if(points.length===2) {
+    const [first,second]=points;
+    let x1=-4, x2=4, y1, y2;
+    if(first.x===second.x) {
+      x1=x2=first.x; y1=-12; y2=12;
+    } else {
+      const slope=(second.y-first.y)/(second.x-first.x);
+      const intercept=first.y-slope*first.x;
+      y1=slope*x1+intercept; y2=slope*x2+intercept;
+    }
+    grid += '<g clip-path="url(#plot-area)"><line x1="'+pixelX(x1)+'" y1="'+pixelY(y1)+'" x2="'+pixelX(x2)+'" y2="'+pixelY(y2)+'" stroke="#24558c" stroke-width="2"/></g>';
+  }
+  if(revealed) {
+    grid += '<g clip-path="url(#plot-area)"><line x1="'+pixelX(-4)+'" y1="'+pixelY(-4*current)+'" x2="'+pixelX(4)+'" y2="'+pixelY(4*current)+'" stroke="#285b45" stroke-width="3"/></g>';
+  }
+  for(const {x,y} of points) {
+    grid += '<circle cx="'+pixelX(x)+'" cy="'+pixelY(y)+'" r="5" fill="#24558c"/>';
+  }
+  if(keyboardCursor) grid += '<circle cx="'+pixelX(cursor.x)+'" cy="'+pixelY(cursor.y)+'" r="11" fill="none" stroke="#b87f20" stroke-width="2" stroke-dasharray="3 2"/>';
+  byId('graph').innerHTML='<defs><clipPath id="plot-area"><rect x="48" y="48" width="384" height="576"/></clipPath></defs><g font-family="system-ui,sans-serif" font-size="12" fill="#25312f">'+grid+'</g>';
+  byId('selection').textContent = (points.length
+    ? points.map(({x,y})=>'('+x+', '+y+')').join(' and ') : 'Select two points.')+
+    (keyboardCursor ? ' · Cursor ('+cursor.x+', '+cursor.y+')' : '');
+
+}
+
+function feedback(kind,message) {
+  byId('feedback').className='feedback '+kind;
+  byId('feedback').textContent=message;
+}
+
+function selectPoint(x,y) {
+  if(Math.abs(x)>4 || Math.abs(y)>12) return;
+  const existing=points.findIndex(point=>point.x===x && point.y===y);
+  if(existing!==-1) points.splice(existing,1);
+  else if(points.length<2) points.push({x,y});
+  else {
+    feedback('input','Click a selected point to remove it, then choose a new point.');
+    return;
+  }
+  feedback('','');
+  drawGraph();
+}
+
+function resetGraph() {
+  points=[];
+  revealed=false;
+  cursor={x:0,y:0}; keyboardCursor=false;
+  byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+  feedback('','');
+  drawGraph();
+}
+
+function newQuestion() {
+  const pool=slopes.filter(slope=>slope!==current);
+  current=pool[Math.floor(Math.random()*pool.length)];
+  render(byId('question'),'y='+equation(current));
+  resetGraph();
+}
+
+function checkAnswer() {
+  if(points.length!==2) {
+    feedback('input','Select two different points before checking your answer.');
+    return;
+  }
+  const correct=points.filter(({x,y})=>y===current*x).length;
+  if(correct===2) feedback('good','Correct!');
+  else if(correct===1) feedback('bad','One point is correct. For each point, check that y equals m times x.');
+  else feedback('bad','Not quite. Multiply each x-coordinate by the gradient to find its y-coordinate.');
+}
+
+function showSolution() {
+  const m=current;
+  const target=byId('solution');
+  target.replaceChildren();
+  function step(title,latex,plain) {
+    const heading=document.createElement('strong');
+    heading.className='final-heading';
+    heading.textContent=title;
+    const working=document.createElement('p');
+    render(working,latex,plain);
+    target.append(heading,working);
+  }
+  step('Choose x = 0','y='+m+'(0)=0');
+  step('Choose x = 1','y='+m+'(1)='+m);
+  step('Two possible points','(0,0)\\quad\\text{and}\\quad(1,'+m+')','(0, 0) and (1, '+m+')');
+  const note=document.createElement('p');
+  note.textContent='The green line shows the function. Any two different points on this line are correct.';
+  target.append(note);
+  target.hidden=false;
+  revealed=true;
+  byId('show-solution').setAttribute('aria-expanded','true');
+  drawGraph();
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  render(byId('title-equation'),'y=mx');
+  const graph=byId('graph');
+  graph.addEventListener('click',event=>{
+    const point=graph.createSVGPoint();
+    point.x=event.clientX; point.y=event.clientY;
+    const local=point.matrixTransform(graph.getScreenCTM().inverse());
+    const x=Math.round((local.x-240)/48), y=Math.round((336-local.y)/24);
+    keyboardCursor=false;
+    selectPoint(x,y);
+  });
+  graph.addEventListener('keydown',event=>{
+    const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+    if(moves[event.key]) {
+      event.preventDefault();
+      const [dx,dy]=moves[event.key];
+      cursor={x:Math.max(-4,Math.min(4,cursor.x+dx)),y:Math.max(-12,Math.min(12,cursor.y+dy))};
+      keyboardCursor=true;
+      drawGraph();
+    } else if(event.key==='Enter' || event.key===' ') {
+      event.preventDefault();
+      selectPoint(cursor.x,cursor.y);
+    }
+  });
+  byId('check').addEventListener('click',checkAnswer);
+  byId('next').addEventListener('click',newQuestion);
+  byId('reset').addEventListener('click',resetGraph);
+  byId('show-solution').addEventListener('click',showSolution);
+  newQuestion();
+});
+</script>
+</body>
+</html>

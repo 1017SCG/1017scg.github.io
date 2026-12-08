@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Table of Derivatives | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 28px;font-size:28px}
+.join{font-size:15px;color:#58645f}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;overflow-x:auto;overflow-y:hidden;line-height:1.8}
+.preview-label+span{display:block;min-height:48px;padding:10px 0}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+.preview-label{display:block;font-size:12px;color:#68736d}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Table of Derivatives</h1>
+  <p class="prompt">Find <span id="derivative-notation">dy/dx</span>. Simplify your answer.</p>
+  <div id="question" class="terms"></div>
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="Your answer" aria-describedby="hint" autocomplete="off" placeholder="Your answer">
+      <div><span class="preview-label">Preview</span><span id="preview"></span></div>
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <p id="hint" class="prompt">Use ^ for powers, sin(x), cos(x), ln(x), and e^x. Write fractions as 3/x. Trigonometric functions use radians.</p>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const choose = items => items[Math.floor(Math.random()*items.length)];
+const coefficients = [-6,-5,-4,-3,-2,-1,1,2,3,4,5,6];
+const types = ['power','constant','sin','cos','ln','exp'];
+let current;
+
+function generateQuestion() {
+  const available = [...types];
+  const count = choose([2,3,4]);
+  const terms = [];
+  for (let i=0; i<count; i++) {
+    const index = Math.floor(Math.random()*available.length);
+    const type = available.splice(index,1)[0];
+    const power = type === 'power' ? choose([1,2,3,4,5,6]) : 0;
+    terms.push({type,power,coefficient:choose(coefficients)});
+  }
+  return terms;
+}
+
+function derivative(term) {
+  const {type,power,coefficient} = term;
+  if (type === 'constant') return {type:'constant',power:0,coefficient:0};
+  if (type === 'power') return {
+    type:power === 1 ? 'constant' : 'power',
+    power:power-1, coefficient:coefficient*power
+  };
+  if (type === 'ln') return {type:'power',power:-1,coefficient};
+  if (type === 'sin') return {type:'cos',power:0,coefficient};
+  if (type === 'cos') return {type:'sin',power:0,coefficient:-coefficient};
+  return {type:'exp',power:0,coefficient};
+}
+
+function format(terms,latex = true) {
+  const result = terms.filter(term => term.coefficient !== 0).map((term,index) => {
+    const {type,power,coefficient} = term;
+    const magnitude = Math.abs(coefficient);
+    const sign = coefficient < 0 ? '-' : index ? '+' : '';
+    if (type === 'power' && power === -1) return sign+(latex ? '\\frac{'+magnitude+'}{x}' : magnitude+'/x');
+    const multiplier = magnitude === 1 && type !== 'constant' ? '' : String(magnitude);
+    let part = '';
+    if (type === 'power') part = power === 1 ? 'x' : 'x^'+(latex ? '{'+power+'}' : power);
+    else if (type === 'exp') part = 'e^x';
+    else if (type !== 'constant') part = (latex ? '\\' : '')+type+'(x)';
+    return sign+multiplier+part;
+  }).join('');
+  return result || '0';
+}
+
+function parse(text) {
+  const input = text.trim().replace(/[−–]/g,'-');
+  if (!input || input.length > 200) return null;
+  // Read complete signed terms so a minus sign in an exponent stays in its term.
+  const pattern = /\s*([+-]?)\s*(?:(\d+)(\s*\*)?\s*)?(sin\(x\)|cos\(x\)|ln\(x\)|e\^x|x(?:\^(?:-?\d+|\(-?\d+\)))?|\/x)?/y;
+  const terms = [];
+  let position = 0;
+  while (position < input.length) {
+    pattern.lastIndex = position;
+    const match = pattern.exec(input);
+    if (!match || match[0].length === 0) return null;
+    const [,sign,digits,multiplication,basis] = match;
+    if ((!digits && !basis) || (multiplication && (!basis || basis === '/x')) ||
+        (basis === '/x' && !digits) || (terms.length && !sign)) return null;
+    const coefficient = Number(digits ?? 1)*(sign === '-' ? -1 : 1);
+    if (!Number.isSafeInteger(coefficient)) return null;
+    let type = 'constant', power = 0;
+    if (basis?.startsWith('x') || basis === '/x') {
+      power = basis === '/x' ? -1 : basis === 'x' ? 1 : Number(basis.slice(2).replace(/[()]/g,''));
+      if (!Number.isSafeInteger(power) || Math.abs(power)>20) return null;
+      type = power === 0 ? 'constant' : 'power';
+    } else if (basis) type = basis === 'e^x' ? 'exp' : basis.slice(0,basis.indexOf('('));
+    terms.push({type,power,coefficient});
+    position = pattern.lastIndex;
+  }
+  return terms;
+}
+
+function totals(terms) {
+  const result = new Map();
+  for (const {type,power,coefficient} of terms) {
+    const key = type+':'+power;
+    result.set(key,(result.get(key) ?? 0)+coefficient);
+  }
+  return [...result].filter(([,value]) => value !== 0).sort(([a],[b]) => a.localeCompare(b));
+}
+
+function assess(input,terms) {
+  const parsed = parse(input);
+  if (!parsed) return ['input','Check your input. Use forms such as 4x^3, sin(x), cos(x), e^x, or 3/x.'];
+  const expected = totals(terms.map(derivative));
+  if (JSON.stringify(totals(parsed)) !== JSON.stringify(expected)) {
+    return ['bad','Not quite. Differentiate each term and keep its constant multiplier. Check the sign when differentiating cos(x).'];
+  }
+  if (parsed.length !== Math.max(1,expected.length) || parsed.some(term => term.coefficient === 0 && (parsed.length>1 || term.type !== 'constant'))) {
+    return ['close','You’re close! Your derivative is equivalent. Combine like terms and remove zero terms.'];
+  }
+  return ['good','Correct!'];
+}
+
+function render(target,latex,plain) {
+  if (window.katex) window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent = plain;
+}
+
+function newQuestion() {
+  let next = generateQuestion();
+  while (current && format(next) === format(current)) next = generateQuestion();
+  current = next;
+  render(byId('question'),'y='+format(current),'y = '+format(current,false));
+  byId('answer').value = '';
+  byId('preview').textContent = '';
+  byId('feedback').textContent = '';
+  byId('solution').hidden = true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+}
+
+function showSolution() {
+  const target = byId('solution');
+  target.replaceChildren();
+  const rules = {
+    power:'Bring the power to the front and then reduce the power by one.',
+    constant:'The derivative of a constant is zero.',
+    sin:'The derivative of sin(x) is cos(x). Keep the coefficient.',
+    cos:'The derivative of cos(x) is −sin(x). Keep the coefficient.',
+    ln:'The derivative of ln(x) is 1/x. Keep the coefficient.',
+    exp:'The derivative of e^x is e^x. Keep the coefficient.'
+  };
+  for (const term of current) {
+    const explanation = document.createElement('p');
+    if (term.type === 'exp' || term.type === 'ln') {
+      const original = document.createElement('span');
+      const differentiated = document.createElement('span');
+      render(original,term.type === 'ln' ? '\\ln(x)' : 'e^x',term.type === 'ln' ? 'ln(x)' : 'e^x');
+      render(differentiated,term.type === 'ln' ? '\\frac{1}{x}' : 'e^x',term.type === 'ln' ? '1/x' : 'e^x');
+      explanation.append('The derivative of ',original,' is ',differentiated,'. Keep the coefficient.');
+    } else {
+      explanation.textContent = rules[term.type];
+    }
+    const working = document.createElement('p');
+    render(working,'\\frac{d}{dx}\\left('+format([term])+'\\right)='+format([derivative(term)]),
+      'd/dx ('+format([term],false)+') = '+format([derivative(term)],false));
+    target.append(explanation,working);
+  }
+  const heading = document.createElement('strong');
+  heading.className = 'final-heading';
+  heading.textContent = 'Final answer';
+  const answer = document.createElement('p');
+  render(answer,'\\frac{dy}{dx}='+format(current.map(derivative)),'dy/dx = '+format(current.map(derivative),false));
+  target.append(heading,answer);
+  target.hidden = false;
+  byId('show-solution').setAttribute('aria-expanded','true');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  render(byId('derivative-notation'),'\\frac{dy}{dx}','dy/dx');
+  byId('form').addEventListener('submit',event => {
+    event.preventDefault();
+    const [kind,message] = assess(byId('answer').value,current);
+    byId('feedback').className = 'feedback '+kind;
+    byId('feedback').textContent = message;
+  });
+  byId('answer').addEventListener('input', () => {
+    const parsed = parse(byId('answer').value);
+    if (parsed) render(byId('preview'),format(parsed),format(parsed,false));
+    else byId('preview').textContent = '';
+  });
+  byId('next').addEventListener('click',() => { newQuestion(); byId('answer').focus(); });
+  byId('show-solution').addEventListener('click',showSolution);
+  newQuestion();
+});
+</script>
+</body>
+</html>

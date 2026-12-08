@@ -40,11 +40,14 @@ button[type=submit]{background:#285b45;border-color:#285b45;color:#fff}
 .preview.empty{font:13px/1.5 system-ui,sans-serif;color:#68736d}
 .preview-label{display:block;font-size:12px;color:#68736d}
 @media(max-width:480px){main{padding:22px 16px}button{font-size:14px}.preview{font-size:19px}.answer-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.answer-row input{width:100%}}
+.question-types{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.question-types button[aria-pressed="true"]{background:#285b45;border-color:#285b45;color:white}
 </style>
 </head>
 <body><main aria-label="Index laws practice"><a class="back-link" href="index.html">← Skill Builder</a><h1>Index Laws - Single Variable</h1>
 <p class="instructions">Enter your answer using ^ for powers (e.g. x^7) and / for fractions (e.g. 1/25).</p>
 <p id="render-status" role="status" hidden></p>
+<div id="question-types" class="question-types" role="group" aria-label="Question type"></div>
 <div id="questions"></div>
 </main><script>
 window.addEventListener("DOMContentLoaded", () => {
@@ -190,13 +193,36 @@ const rows=[
   ['root','Simplify.','Assume x > 0.'],
   ['fractional','Evaluate.','']
 ];
+let selectedType=0;
+const typeButtons=rows.map(([type],index)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=titles[type];
+  button.addEventListener('click',()=>selectType(index));
+  return button;
+});
+const mixedButton=document.createElement('button');
+mixedButton.type='button';
+mixedButton.textContent='Mixed Questions';
+mixedButton.addEventListener('click',()=>selectType('mixed'));
+typeButtons.push(mixedButton);
+for(const button of typeButtons) button.setAttribute('aria-controls','questions');
+document.getElementById('question-types').append(...typeButtons);
+function selectType(selection){
+  selectedType=selection;
+  typeButtons.forEach((button,index)=>{
+    button.setAttribute('aria-pressed',String(selection==='mixed' ? button===mixedButton : index===selection));
+  });
+  showQuestion(selection==='mixed' ? Math.floor(Math.random()*rows.length) : selection);
+}
 if(!window.katex){const status=document.getElementById('render-status');status.hidden=false;status.textContent='Maths formatting could not load. Connect to the internet and reload the page.';}
-for(const [index,[type,instruction,assumption]] of rows.entries()){
+function showQuestion(index){
+  const [type,instruction,assumption]=rows[index];
   const section=document.createElement('section');
   section.setAttribute('aria-label',`Question ${index+1}`);
   section.className=type;
   section.innerHTML=`<h2>${index+1}. ${titles[type]}</h2><p class="prompt">${instruction} ${assumption}</p><div class="math"></div><form><div class="answer-row"><input aria-label="Answer to question ${index+1}" aria-describedby="feedback-${index}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Your answer"><div><span class="preview-label">Preview</span><div class="preview empty" aria-live="polite">Your formatted answer</div></div></div><div class="actions"><button type="submit">Check Answer</button><button type="button" class="next">New Question</button><button type="button" class="show-solution" aria-controls="solution-${index}" aria-expanded="false">Show Solution</button></div></form><div class="feedback" id="feedback-${index}" role="status" aria-live="polite"></div><div class="solution" id="solution-${index}" hidden><strong class="rule-heading"></strong><div class="solution-answer"></div><div class="working"></div><div class="calculation solution-answer"></div><strong class="final-heading">Final answer:&#160;&#160;&#160;</strong><div class="final-answer solution-answer"></div></div>`;
-  document.getElementById('questions').appendChild(section);
+  document.getElementById('questions').replaceChildren(section);
   const input=section.querySelector('input'),feedback=section.querySelector('.feedback');
   const preview=section.querySelector('.preview'),solution=section.querySelector('.solution'),show=section.querySelector('.show-solution');
   function updatePreview(){
@@ -206,14 +232,26 @@ for(const [index,[type,instruction,assumption]] of rows.entries()){
     catch(error){preview.textContent='Keep typing an expression, such as x^3 or 1/25.';preview.className+=' empty';}
   }
   let question;
-  function next(){question=generateQuestion(type);section.querySelector('.prompt').textContent=instruction+' '+(question.numeric?'':assumption.replace(/\bx\b/g,question.variable||'x'));input.placeholder=question.variable?'For example: '+question.variable+'^3':'Your answer';renderMath(section.querySelector('.math'),question.latex);input.value='';feedback.textContent='';feedback.className='feedback';updatePreview();solution.hidden=true;show.setAttribute('aria-expanded','false');section.querySelector('.solution-answer').textContent='';section.querySelector('.working').textContent='';}
+  function next(){question=generateQuestion(type);const prompt=section.querySelector('.prompt');
+    prompt.textContent=instruction;
+    if(assumption && !question.numeric){
+      const condition=document.createElement('span');
+      const variable=question.variable||'x';
+      const relation=type==='root' ? '>0' : '\\neq 0';
+      prompt.append(' Assume ',condition,'.');
+      renderMath(condition,variable+relation);
+    }
+    input.placeholder=question.variable?'For example: '+question.variable+'^3':'Your answer';renderMath(section.querySelector('.math'),question.latex);input.value='';feedback.textContent='';feedback.className='feedback';updatePreview();solution.hidden=true;show.setAttribute('aria-expanded','false');section.querySelector('.solution-answer').textContent='';section.querySelector('.working').textContent='';}
   section.querySelector('form').addEventListener('submit',event=>{
     event.preventDefault();
     try{const verdict=assessAnswer(question,input.value);displayFeedback(feedback,verdict.kind,verdict.text);if(verdict.solution){let math=document.createElement('span');feedback.appendChild(math);renderMath(math,question.solution);}}
     catch(error){displayFeedback(feedback,'input',error.message);}
   });
   input.addEventListener('input',updatePreview);
-  section.querySelector('.next').addEventListener('click',()=>{next();input.focus();});
+  section.querySelector('.next').addEventListener('click',()=>{
+    showQuestion(selectedType==='mixed' ? Math.floor(Math.random()*rows.length) : selectedType);
+    document.getElementById('questions').querySelector('input').focus();
+  });
   show.addEventListener('click',()=>{
     section.querySelector('.rule-heading').textContent=question.rule;
     renderMath(section.querySelector('.solution-answer'),question.solutionSteps||(question.latex+' = '+question.solution));
@@ -227,6 +265,7 @@ for(const [index,[type,instruction,assumption]] of rows.entries()){
   });
   next();
 }
+selectType(0);
 
 });
 </script></body></html>

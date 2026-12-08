@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solving Quadratic Equations (factoring) | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{display:flex;align-items:center;gap:16px;padding:12px 0 24px;font-size:28px}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:5px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.solution h2{font-size:15px;margin:16px 0 8px}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:grid;grid-template-columns:repeat(2,minmax(0,270px));gap:12px}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+<style>
+.cross-grid{position:relative;width:140px;display:grid;gap:28px;margin:14px 0}
+.cross-row{display:flex;justify-content:space-between;align-items:center;min-height:32px;padding:2px 8px}
+.cross-grid svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Solving Quadratic Equations (factoring)</h1>
+  <p class="prompt" id="prompt">Find both values of x by factoring. Give non-integer answers as reduced fractions.</p>
+  <div id="question" class="terms"></div>
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="First solution" autocomplete="off" placeholder="First solution">
+      <input id="second" aria-label="Second solution" autocomplete="off" placeholder="Second solution">
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const choose = items => items[Math.floor(Math.random() * items.length)];
+let current;
+
+function gcd(a,b) {
+  while (b) [a,b] = [b,a % b];
+  return a < 0 ? -a : a;
+}
+
+function linear(p,r) {
+  return (p===1 ? '' : p)+'x'+(r>0 ? '+'+r : r<0 ? r : '');
+}
+
+function quadratic(a,b,c) {
+  return (a===1 ? '' : a)+'x^2'+
+    (b ? (b<0 ? '-' : '+')+(Math.abs(b)===1 ? '' : Math.abs(b))+'x' : '')+
+    (c ? (c>0 ? '+' : '')+c : '');
+}
+
+function reducedRoot(p,r) {
+  const divisor=gcd(p,r);
+  return [-r/divisor,p/divisor];
+}
+
+function generateQuestion() {
+  const type=choose(['common','squares','cross']);
+  const scale=choose([1,1,2,3]);
+  let p=1,q=1,r=0,s=0;
+  const nonzero=[-5,-4,-3,-2,-1,1,2,3,4,5];
+  if(type==='common') {
+    q=choose([1,1,1,2,3]);
+    s=choose(nonzero.filter(value=>gcd(q,value)===1));
+  } else if(type==='squares') {
+    p=q=choose([1,1,1,2]);
+    r=choose([1,2,3,4,5].filter(value=>gcd(p,value)===1));
+    s=-r;
+  } else {
+    [p,q]=choose([[1,1],[1,1],[1,1],[2,1],[3,1],[2,3]]);
+    const pairs=nonzero.flatMap(first=>nonzero.filter(second=>
+      gcd(p,first)===1 && gcd(q,second)===1 &&
+      p*second!==q*first && p*second+q*first!==0 &&
+      (p*q===6 ? [1,2,3,5].includes(Math.abs(first*second)) : Math.abs(first*second)<=10)
+    ).map(second=>[first,second]));
+    [r,s]=choose(pairs);
+  }
+  const a=scale*p*q, b=scale*(p*s+q*r), c=scale*r*s;
+  return {type,scale,p,q,r,s,a,b,c,roots:[reducedRoot(p,r),reducedRoot(q,s)],
+    expression:quadratic(a,b,c)+'=0'};
+}
+
+function fraction(numerator,denominator) {
+  if (denominator === 1 || denominator === 1n) return String(numerator);
+  const magnitude=numerator<0 ? -numerator : numerator;
+  return (numerator < 0 ? '-' : '')+'\\frac{'+magnitude+'}{'+denominator+'}';
+}
+
+function render(target,latex,fallback = latex) {
+  if (window.katex) window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent = fallback;
+}
+
+function parse(text) {
+  const input = text.trim().replace(/[−–]/g,'-').replace(/^x\s*=\s*/i,'');
+  const match = input.length <= 100 && input.match(/^([+-]?\d+)(?:\s*\/\s*([+-]?\d+))?$/);
+  if (!match || (match[2] && BigInt(match[2]) === 0n)) return null;
+  return [BigInt(match[1]),BigInt(match[2] ?? 1),Boolean(match[2])];
+}
+
+function assess(values,roots) {
+  if (values.some(value => !value)) return ['input','Enter both solutions as integers or reduced fractions.'];
+  const indices = values.map(([n,d]) => roots.findIndex(([p,q]) => n*BigInt(q) === d*BigInt(p)));
+  if (indices.includes(-1)) return ['bad','Not quite. Check your factors, then set each factor equal to zero.'];
+  if (indices[0] === indices[1]) return ['bad','You found one solution. Set the other factor equal to zero to find the second.'];
+  if (values.some(([n,d,isFraction]) => gcd(n,d)!==1n || (isFraction && n%d===0n))) {
+    return ['close','You found both solutions. Reduce fractions to lowest terms and write whole numbers as integers.'];
+  }
+  return ['good','Correct!'];
+}
+
+function newQuestion() {
+  let next = generateQuestion();
+  while (current?.expression === next.expression) next = generateQuestion();
+  current = next;
+  render(byId('question'),current.expression);
+  for (const id of ['answer','second']) byId(id).value = '';
+  byId('feedback').textContent = '';
+  byId('solution').hidden = true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+}
+
+function showSolution() {
+  const {type,scale,p,q,r,s,roots}=current;
+  const target=byId('solution');
+  target.replaceChildren();
+  function step(title,latex,fallback=latex) {
+    const heading=document.createElement('h2');
+    heading.textContent=title;
+    const line=document.createElement('p');
+    render(line,latex,fallback);
+    target.append(heading,line);
+  }
+  const outside=scale===1 ? '' : String(scale);
+  const first=linear(p,r), second=linear(q,s);
+  const factored=outside+(r===0 ? 'x' : '('+first+')')+'('+second+')';
+  if(type==='common') {
+    step('Take out the highest common factor',
+      (scale===1 ? '' : scale)+'x('+second+')=0');
+  } else {
+    if(scale!==1) step('Take out the common factor',
+      scale+'('+quadratic(p*q,p*s+q*r,r*s)+')=0');
+    if(type==='squares') {
+      const square=p===1 ? 'x^2' : '('+p+'x)^2';
+      step('Write the expression as a difference of two squares',
+        outside+'('+square+'-'+Math.abs(r)+'^2)=0');
+      step('Factor the difference of two squares',factored+'=0');
+    } else {
+      const heading=document.createElement('h2');
+      heading.textContent='Use the cross method';
+      const diagram=document.createElement('div');
+      diagram.className='cross-grid';
+      diagram.innerHTML='<svg viewBox="0 0 140 92" aria-hidden="true"><path d="M35 16L105 76" stroke="#24558c"/><path d="M105 16L35 76" stroke="#b32632"/></svg>';
+      for(const [index,[coefficient,constant]] of [[p,r],[q,s]].entries()) {
+        const row=document.createElement('div');
+        row.className='cross-row';
+        const left=document.createElement('span'),right=document.createElement('span');
+        left.style.color=index===0 ? '#24558c' : '#b32632';
+        right.style.color=index===0 ? '#b32632' : '#24558c';
+        render(left,linear(coefficient,0)); render(right,String(constant));
+        row.append(left,right); diagram.append(row);
+      }
+      target.append(heading,diagram);
+      step('Add the cross products to check the middle term',
+        '\\color{#24558c}{'+linearTerm(p*s)+'}'+
+        '\\color{#b32632}{'+(q*r<0 ? '-' : '+')+linearTerm(Math.abs(q*r))+'}='+linearTerm(p*s+q*r));
+      const reminder=document.createElement('p');
+      reminder.textContent='Read the factors horizontally. Each row gives one bracket.';
+      target.append(reminder);
+      step('Write the factored equation',factored+'=0');
+    }
+  }
+  step('Set each variable factor equal to zero',
+    first+'=0\\quad\\text{or}\\quad '+second+'=0',
+    first+' = 0 or '+second+' = 0');
+  step('Solve each equation',
+    linear(p,0)+'='+(-r)+'\\quad\\text{or}\\quad '+linear(q,0)+'='+(-s),
+    linear(p,0)+' = '+(-r)+' or '+linear(q,0)+' = '+(-s));
+  if(p!==1 || q!==1) step('Divide by the coefficients and reduce the fractions',
+    'x='+fraction(-r,p)+'\\quad\\text{or}\\quad x='+fraction(-s,q),
+    'x = '+(-r)+'/'+p+' or x = '+(-s)+'/'+q);
+  const final=roots.map(([n,d])=>'x='+fraction(n,d)).join('\\quad\\text{or}\\quad ');
+  const plain=roots.map(([n,d])=>'x = '+(d===1 ? n : n+'/'+d)).join(' or ');
+  step('Final answers',final,plain);
+  target.hidden=false;
+  byId('show-solution').setAttribute('aria-expanded','true');
+}
+
+function linearTerm(coefficient) {
+  if(coefficient===0) return '0';
+  return (coefficient===1 ? '' : coefficient===-1 ? '-' : coefficient)+'x';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const inputs = [byId('answer'),byId('second')];
+  const values = () => inputs.map(input => parse(input.value));
+  byId('form').addEventListener('submit',event => {
+    event.preventDefault();
+    const [kind,message] = assess(values(),current.roots);
+    byId('feedback').className = 'feedback '+kind;
+    byId('feedback').textContent = message;
+  });
+  byId('next').addEventListener('click',() => { newQuestion(); inputs[0].focus(); });
+  byId('show-solution').addEventListener('click',showSolution);
+  newQuestion();
+});
+</script>
+</body>
+</html>

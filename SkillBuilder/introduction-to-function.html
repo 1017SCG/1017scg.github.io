@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Introduction to Functions | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 24px;font-size:28px}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:5px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Introduction to Functions</h1>
+  <p class="prompt" id="prompt">Evaluate the function at the given value. Use radians. Round your answer to two decimal places if necessary.</p>
+  <div id="question" class="terms"></div>
+  <p id="evaluate" class="prompt"></p>
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="Your answer" autocomplete="off" placeholder="Your answer">
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+const coefficients=[-5,-4,-3,-2,-1,1,2,3,4,5];
+const types=['power','sin','cos','tan','ln','log','exp'];
+let current;
+
+function radianLabel(k) {
+  if(k===0) return '0';
+  const sign=k<0?'-':'', n=Math.abs(k);
+  if(n%2===0) return sign+(n===2?'':n/2)+'\\pi';
+  return sign+'\\frac{'+(n===1?'':n)+'\\pi}{2}';
+}
+
+function plainRadians(k) {
+  return ['-2π','-3π/2','-π','-π/2','0','π/2','π','3π/2','2π'][k+4];
+}
+
+function termValue(term,x,k) {
+  let basis;
+  if(term.type==='power') basis=x**term.power;
+  else if(term.type==='exp') basis=Math.exp(x);
+  else if(term.type==='ln') basis=Math.log(x);
+  else if(term.type==='log') basis=Math.log10(x);
+  else if(k!==null) {
+    const index=((k%4)+4)%4;
+    basis={sin:[0,1,0,-1],cos:[1,0,-1,0],tan:[0,NaN,0,NaN]}[term.type][index];
+  } else basis=Math[term.type](x);
+  return term.coefficient*basis;
+}
+
+function generateQuestion() {
+  const available=[...types], terms=[];
+  for(let i=0;i<2;i++){
+    const index=Math.floor(Math.random()*available.length);
+    terms.push({type:available.splice(index,1)[0],power:choose([1,2,3,4]),coefficient:choose(coefficients)});
+  }
+  const trig=terms.some(term=>['sin','cos','tan'].includes(term.type));
+  const logarithm=terms.some(term=>['ln','log'].includes(term.type));
+  const tangent=terms.some(term=>term.type==='tan');
+  let x,k=null,xTex,xPlain;
+  if(trig){
+    k=choose([-4,-3,-2,-1,0,1,2,3,4].filter(value=>(!logarithm||value>0)&&(!tangent||value%2===0)));
+    x=k*Math.PI/2; xTex=radianLabel(k); xPlain=plainRadians(k);
+  } else {
+    x=choose(logarithm?[1,2,3,4]:[-4,-3,-2,-1,0,1,2,3,4]);
+    xTex=xPlain=String(x);
+  }
+  const values=terms.map(term=>termValue(term,x,k));
+  const exact=values.reduce((sum,value)=>sum+value,0);
+  const rounded=Number(exact.toFixed(2));
+  const signature=JSON.stringify({terms,xTex});
+  return {terms,x,k,xTex,xPlain,values,exact,rounded,signature};
+}
+
+function format(terms,argument='x',substitution=false) {
+  return terms.map(({type,power,coefficient},index)=>{
+    const sign=coefficient<0?'-':index?'+':'';
+    const n=Math.abs(coefficient);
+    const multiplier=substitution?n+'\\times ':n===1?'':String(n);
+    let basis;
+    if(type==='power') basis=(substitution?'\\left('+argument+'\\right)':argument)+(power===1?'':'^{'+power+'}');
+    else if(type==='exp') basis='e^{'+argument+'}';
+    else basis='\\'+(type==='log'?'log_{10}':type)+'\\left('+argument+'\\right)';
+    return sign+multiplier+basis;
+  }).join('');
+}
+
+function render(target,latex,plain=latex) {
+  if(window.katex) window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+
+function assess(text,question) {
+  const input=text.trim().replace(/[−–]/g,'-');
+  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(input)) return ['input','Enter your answer as a number. Round to two decimal places if necessary.'];
+  const difference=Math.abs(Number(input)-question.rounded);
+  if(difference<=0.01+Number.EPSILON*Math.max(1,Math.abs(question.rounded))) return ['good','Correct!'];
+  return ['bad','Not quite. Substitute the given value into both terms and check that your calculator is in radian mode. Round only the final answer.'];
+}
+
+function newQuestion() {
+  let next=generateQuestion();
+  while(current?.signature===next.signature) next=generateQuestion();
+  current=next;
+  render(byId('question'),'f(x)='+format(current.terms));
+  const requested=document.createElement('span');
+  render(requested,'f('+current.xTex+')','f('+current.xPlain+')');
+  byId('evaluate').replaceChildren('Find ',requested,'.');
+  byId('answer').value='';
+  byId('feedback').textContent='';
+  byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+}
+
+function showSolution() {
+  const {terms,xTex,xPlain,exact,rounded}=current;
+  const target=byId('solution');
+  target.replaceChildren();
+  const heading=document.createElement('strong');
+  heading.className='final-heading';
+  const variable=document.createElement('span');
+  render(variable,'x');
+  heading.append('Substitute the given value for ',variable);
+  const substitution=document.createElement('p');
+  render(substitution,'f('+xTex+')='+format(terms,xTex,true));
+  target.append(heading,substitution);
+  const instruction=document.createElement('p');
+  instruction.textContent='Evaluate each term using your calculator in radian mode. Round only the final answer.';
+  target.append(instruction);
+  const finalHeading=document.createElement('strong');
+  finalHeading.className='final-heading';
+  finalHeading.textContent='Final answer';
+  const result=document.createElement('p');
+  const approximate=Math.abs(exact-rounded)>8*Number.EPSILON*Math.max(1,Math.abs(exact));
+  const value=approximate?rounded.toFixed(2):String(rounded);
+  render(result,'f('+xTex+')'+(approximate?'\\approx ':'=')+value,
+    'f('+xPlain+') '+(approximate?'≈':'=')+' '+value);
+  target.append(finalHeading,result);
+  target.hidden=false;
+  byId('show-solution').setAttribute('aria-expanded','true');
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('answer').inputMode='decimal';
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();
+    const [kind,message]=assess(byId('answer').value,current);
+    byId('feedback').className='feedback '+kind;
+    byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);
+  newQuestion();
+});
+</script>
+</body>
+</html>

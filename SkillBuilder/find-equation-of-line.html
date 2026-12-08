@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find the Equation of a Line | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 28px;font-size:28px}
+.join{font-size:15px;color:#58645f}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;overflow-x:auto;overflow-y:hidden;line-height:1.8}
+.preview-label+span{display:block;min-height:48px;padding:10px 0}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+.preview-label{display:block;font-size:12px;color:#68736d}
+</style>
+<style>
+#graph{display:block;width:100%;max-width:480px;height:auto;cursor:crosshair;touch-action:manipulation}
+.selection{font-size:15px;margin:8px 0}
+.hint{font-size:13px;color:#58645f}
+</style>
+<style>
+input{font:inherit;width:320px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+#graph{cursor:default}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Find the Equation of a Line</h1>
+  <p class="prompt">Find the equation in the form <span id="equation-form">y=mx+c</span>.</p>
+  <div id="given" class="terms"></div>
+  <svg id="graph" viewBox="0 0 480 672" role="img"></svg>
+  <form id="form">
+    <input id="answer" aria-label="Equation of the line" aria-describedby="hint" placeholder="y = ..." autocomplete="off">
+    <p id="hint" class="hint">For example, y=2x+3.</p>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+const questions=[];
+for(let m=-3;m<=3;m++) {
+  for(let c=-6;c<=6;c++) {
+    const points=[];
+    for(let x=-4;x<=4;x++) {
+      const y=m*x+c;
+      if(Math.abs(y)<=6) points.push({x,y});
+    }
+    if(points.length>=2) questions.push({m,c,points});
+  }
+}
+let current;
+const pixelX=x=>240+48*x;
+const pixelY=y=>336-24*y;
+
+function equation(m,c) {
+  const variable=m===0?'':m===1?'x':m===-1?'-x':m+'x';
+  return variable+(c===0?(variable?'':'0'):(c>0 && variable?'+':'')+c);
+}
+
+function generateQuestion() {
+  const line=choose(questions);
+  const first=choose(line.points);
+  const second=choose(line.points.filter(point=>point!==first));
+  return {...line,first,second,type:choose(['graph','points'])};
+}
+
+function render(target,latex,plain=latex) {
+  if(window.katex) window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+
+function drawGraph(showPoints=false) {
+  const {m,c,first,second}=current;
+  let grid='';
+  for(let x=-4;x<=4;x++) {
+    grid += '<path d="M'+pixelX(x)+' 48V624" stroke="'+(x===0 ? '#25312f' : '#dce3df')+'" stroke-width="'+(x===0 ? 2 : 1)+'"/>';
+    if(x!==0) grid += '<text x="'+pixelX(x)+'" y="353" text-anchor="middle">'+x+'</text>';
+  }
+  for(let y=-12;y<=12;y++) {
+    grid += '<path d="M48 '+pixelY(y)+'H432" stroke="'+(y===0 ? '#25312f' : '#dce3df')+'" stroke-width="'+(y===0 ? 2 : 1)+'"/>';
+    if(y!==0) grid += '<text x="229" y="'+(pixelY(y)+4)+'" text-anchor="end">'+y+'</text>';
+  }
+  grid += '<text x="446" y="332">x</text><text x="248" y="33">y</text>';
+  grid+='<g clip-path="url(#line-area)"><line x1="'+pixelX(-4)+'" y1="'+pixelY(-4*m+c)+'" x2="'+pixelX(4)+'" y2="'+pixelY(4*m+c)+'" stroke="#24558c" stroke-width="3"/></g>';
+  for(const {x,y} of (showPoints ? [first,second] : [])) {
+    grid+='<circle cx="'+pixelX(x)+'" cy="'+pixelY(y)+'" r="5" fill="#24558c"/>';
+  }
+  byId('graph').innerHTML='<defs><clipPath id="line-area"><rect x="48" y="48" width="384" height="576"/></clipPath></defs><g font-family="system-ui,sans-serif" font-size="12" fill="#25312f">'+grid+'</g>';
+  byId('graph').setAttribute('aria-label',showPoints
+    ? 'Line through ('+first.x+', '+first.y+') and ('+second.x+', '+second.y+') on a coordinate grid.'
+    : 'A straight line on a coordinate grid with x from minus 4 to 4 and y from minus 12 to 12.');
+}
+
+function newQuestion() {
+  current=generateQuestion();
+  const {first,second,type}=current;
+  byId('graph').hidden=type!=='graph';
+  byId('graph').style.display=type==='graph'?'block':'none';
+  byId('given').hidden=type==='graph';
+  if(type==='graph') drawGraph();
+  else render(byId('given'),'('+first.x+','+first.y+')\\quad\\text{and}\\quad('+second.x+','+second.y+')',
+    '('+first.x+', '+first.y+') and ('+second.x+', '+second.y+')');
+  byId('answer').value='';
+  byId('feedback').textContent='';
+  byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+}
+
+function parseEquation(text) {
+  const source=text.replace(/[−–]/g,'-').replace(/\s/g,'');
+  const match=source.length<=100 && source.match(/^y=(.+)$/i);
+  if(!match) return null;
+  const expression=match[1];
+  const pattern=/([+-]?)(\d*)(\*?x)?/gy;
+  let position=0, m=0, c=0, terms=0;
+  while(position<expression.length) {
+    pattern.lastIndex=position;
+    const term=pattern.exec(expression);
+    if(!term || !term[0] || (!term[2] && !term[3]) || (terms && !term[1])) return null;
+    const coefficient=Number(term[2]||1)*(term[1]==='-'?-1:1);
+    if(!Number.isSafeInteger(coefficient)) return null;
+    if(term[3]) m+=coefficient;
+    else c+=coefficient;
+    position=pattern.lastIndex;
+    terms++;
+  }
+  return {m,c,terms};
+}
+
+function assess(text,{m,c}) {
+  const answer=parseEquation(text);
+  if(!answer) return ['input','Enter an equation such as y=2x+3.'];
+  if(answer.m!==m) return ['bad','Not quite. Check the gradient using the change in y divided by the change in x.'];
+  if(answer.c!==c) return ['bad','Your gradient is correct. Check the constant term by substituting a point on the line.'];
+  if(answer.terms>Number(m!==0)+Number(c!==0) && answer.terms>1) return ['close','Your equation is equivalent. Combine like terms to simplify it.'];
+  return ['good','Correct!'];
+}
+
+function addSigned(expression,value) {
+  if(value===0) return expression;
+  return expression+(value>0 ? '+' : '-')+Math.abs(value);
+}
+
+function showSolution() {
+  const {m,c,first,second,type}=current;
+  const target=byId('solution');
+  target.replaceChildren();
+  if(type==='graph') {
+    const chosenPoints=document.createElement('p');
+    const coordinates=document.createElement('span');
+    render(coordinates,'('+first.x+','+first.y+')\\quad\\text{and}\\quad('+second.x+','+second.y+')',
+      '('+first.x+', '+first.y+') and ('+second.x+', '+second.y+')');
+    chosenPoints.append('We have chosen two points that the line passes through: ',coordinates,'.');
+    target.append(chosenPoints);
+  }
+  function step(title,latex,plain=latex) {
+    const heading=document.createElement('strong');
+    heading.className='final-heading';
+    heading.textContent=title;
+    const line=document.createElement('p');
+    render(line,latex,plain);
+    target.append(heading,line);
+  }
+  step('Find the gradient',
+    'm=\\frac{y_2-y_1}{x_2-x_1}=\\frac{'+addSigned(String(second.y),-first.y)+'}{'+addSigned(String(second.x),-first.x)+'}=\\frac{'+(second.y-first.y)+'}{'+(second.x-first.x)+'}='+m,
+    'm = ('+addSigned(String(second.y),-first.y)+')/('+addSigned(String(second.x),-first.x)+') = '+m);
+  if(type==='points') {
+    const left=addSigned('y',-first.y);
+    const shiftedX=addSigned('x',-first.x);
+    const multiplier=m===1?'':m===-1?'-':String(m);
+    const right=m===0?'0':first.x===0?equation(m,0):multiplier+'('+shiftedX+')';
+    const expanded=equation(m,-m*first.x);
+    step('Use the point-gradient formula','y-y_1=m(x-x_1)');
+    step('Substitute the gradient and one point',left+'='+right);
+    step('Expand the brackets',left+'='+expanded);
+    step('Isolate y','y='+(expanded==='0'?String(first.y):addSigned(expanded,first.y)));
+  } else {
+    step('Substitute one point into y = mx + c',
+      first.y+'=('+m+')('+first.x+')+c');
+    step('Find the constant term','c='+addSigned(String(first.y),-m*first.x)+'='+c);
+  }
+  step('Final answer','y='+equation(m,c));
+  if(type==='graph') drawGraph(true);
+  target.hidden=false;
+  byId('show-solution').setAttribute('aria-expanded','true');
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  render(byId('equation-form'),'y=mx+c');
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();
+    const [kind,message]=assess(byId('answer').value,current);
+    byId('feedback').className='feedback '+kind;
+    byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);
+  newQuestion();
+});
+</script>
+</body>
+</html>

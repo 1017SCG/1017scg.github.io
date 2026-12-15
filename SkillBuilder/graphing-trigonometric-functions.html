@@ -54,8 +54,10 @@ input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-ra
 .starters input{display:block;width:200px;margin-top:4px}
 input{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px}
 .graph-panel[hidden]{display:none}
-#graph{max-width:560px;cursor:crosshair}
+#graph{max-width:none;cursor:crosshair}
 table{border-collapse:collapse;width:100%;margin-top:12px;font-size:inherit}
+#graph-legend label{display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer}
+#graph-legend input[type="checkbox"]{width:auto;margin:0;padding:0;accent-color:#285b45}
 th,td{padding:8px;text-align:center;border:1px solid #dce3df}
 </style>
 </head>
@@ -74,9 +76,10 @@ th,td{padding:8px;text-align:center;border:1px solid #dce3df}
 <button type="submit">Check and Draw Axes</button>
 </form>
 <div id="graph-panel" class="graph-panel" hidden>
-<p class="prompt">Select a point on each of the five vertical grid lines. Each horizontal step is one quarter of a period. Select a new position on a vertical line to move its point.</p>
-<p class="hint">The interval begins where the expression inside the trigonometric function is zero.</p>
+<p class="prompt">Select at least five points on the graph. Each horizontal step is one quarter of a period. Select a new position on a vertical line to move its point.</p>
+<p class="hint">You can start at x = 0 or where the expression inside the trigonometric function is zero.</p>
 <svg id="graph" viewBox="0 0 560 390" tabindex="0" role="img" aria-describedby="graph-hint selection"></svg>
+<div id="graph-legend" hidden></div>
 <p id="selection" class="selection" role="status"></p>
 <p id="graph-hint" class="hint">Use Left and Right to choose a vertical line, Up and Down to move the cursor, and Enter to select a point.</p>
 <button type="button" id="check-points">Check Graph</button>
@@ -93,7 +96,8 @@ th,td{padding:8px;text-align:center;border:1px solid #dce3df}
 'use strict';
 const byId=id=>document.getElementById(id);
 const choose=items=>items[Math.floor(Math.random()*items.length)];
-let current,axisData,points,showCurve=false,cursorIndex=0,cursorY=0,keyboardCursor=false;
+let current,axisData,points,showCurve=false,showTransformations=false,cursorIndex=0,cursorY=0,keyboardCursor=false;
+const hiddenTransformations=new Set();
 function gcd(a,b){while(b)[a,b]=[b,a%b];return Math.abs(a);}
 function fraction(n,d){const divisor=gcd(n,d);return [n/divisor,d/divisor];}
 function piLabel(n,d=1,latex=true){
@@ -134,8 +138,12 @@ function pointAngle(index){
   return fraction(-current.C*current.B+index,2*current.B);
 }
 function resetPoints(){
-  points=Array(5).fill(null);showCurve=false;keyboardCursor=false;
-  cursorIndex=0;cursorY=axisData?Math.max(axisData.min,Math.min(axisData.max,current.D)):0;
+  hiddenTransformations.clear();
+  points=Array(tickRange().count).fill(null);showCurve=false;showTransformations=false;keyboardCursor=false;
+  byId('graph-legend').hidden=true;
+  byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+  cursorIndex=-tickRange().min;cursorY=axisData?Math.max(axisData.min,Math.min(axisData.max,current.D)):0;
   byId('graph-feedback').textContent='';
 }
 function newQuestion(){
@@ -154,6 +162,7 @@ function starterFeedback(id,correct,message){
 function checkStarters(){
   byId('solution').hidden=true;
   byId('show-solution').setAttribute('aria-expanded','false');
+  showTransformations=false;byId('graph-legend').hidden=true;
   const min=numeric(byId('minimum').value),max=numeric(byId('maximum').value),period=parsePeriod(byId('period').value);
   const minRight=min===current.min,maxRight=max===current.max;
   const periodRight=Boolean(period&&period[0]*current.B===2*period[1]);
@@ -166,8 +175,39 @@ function checkStarters(){
   axisData={min,max,period:period[0]*Math.PI/period[1]};
   resetPoints();byId('graph-panel').hidden=false;drawGraph();
 }
+function tickRange(){
+  const phase=-current.C*current.B;
+  const min=Math.min(0,phase),max=Math.max(4,phase+4);
+  return {min,max,count:max-min+1};
+}
 const px=index=>64+108*index;
-function py(y){return 308-(y-axisData.min)*256/(axisData.max-axisData.min);}
+function expectedAt(index){
+  const quarter=tickRange().min+index+current.C*current.B;
+  const phase=((quarter%4)+4)%4;
+  return current.D+current.sign*current.A*(current.fn==='sin'?[0,1,0,-1]:[1,0,-1,0])[phase];
+}
+function graphBounds(){
+  if(!showTransformations)return {min:axisData.min,max:axisData.max};
+  const stages=transformationSteps(current);
+  return {min:Math.min(...stages.map(q=>q.D-q.A)),max:Math.max(...stages.map(q=>q.D+q.A))};
+}
+function py(y){const bounds=graphBounds();return 308-(y-bounds.min)*256/(bounds.max-bounds.min);}
+function transformationSteps(q){
+  const stages=[{...q,sign:1,A:1,B:1,C:0,D:0,title:'Start with the basic graph',color:'#111111',dash:'1 6',style:'Black dotted line'}];
+  if(q.B!==1)stages.push({...q,sign:1,A:1,C:0,D:0,title:'Compress horizontally to '+(q.B===2?'half':'one third')+' of the original width',color:'#a85400',dash:'16 6',style:'Orange long-dashed line'});
+  if(q.C!==0)stages.push({...q,sign:1,A:1,D:0,title:'Shift '+piLabel(Math.abs(q.C),2,false)+' '+(q.C>0?'left':'right'),
+    formattedTitle:{angle:piLabel(Math.abs(q.C),2),direction:q.C>0?'left':'right'},
+    color:'#9b365f',dash:'10 4 1 4 1 4',style:'Rose dash-dot-dot line'});
+  if(q.A!==1)stages.push({...q,sign:1,D:0,title:'Stretch vertically by a factor of '+q.A,color:'#7b3294',dash:'10 5 1 5',style:'Purple dash-dot line'});
+  if(q.sign<0)stages.push({...q,D:0,title:'Reflect across the x-axis',color:'#24558c',dash:'9 6',style:'Blue dashed line'});
+  if(q.D!==0)stages.push({...q,title:'Shift '+Math.abs(q.D)+' '+(q.D>0?'up':'down'),color:'#28704a',dash:'',style:'Green solid line'});
+  return stages;
+}
+function lineSwatch(stage){
+  const swatch=document.createElement('span');
+  swatch.innerHTML='<svg width="44" height="16" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M2 8H42" fill="none" stroke="'+stage.color+'" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="'+stage.dash+'"/></svg>';
+  return swatch;
+}
 function svgMathLabel(n,d,x,y){
   const text=piLabel(n,d,false),[top,bottom]=text.split('/');
   const numeratorWidth=[...top].reduce((width,character)=>width+(character==='π'?10:character==='-'?6:8.5),0);
@@ -178,45 +218,59 @@ function svgMathLabel(n,d,x,y){
 function drawGraph(){
   if(!axisData)return;
   let grid='';
-  for(let y=axisData.min;y<=axisData.max;y++){
-    grid+='<path d="M64 '+py(y)+'H496" stroke="'+(y===0?'#25312f':'#dce3df')+'" stroke-width="'+(y===0?2:1)+'"/>'+
+  const bounds=graphBounds(),range=tickRange();
+  const last=range.count-1,right=px(last),width=right+64;
+  const graph=byId('graph');
+  graph.setAttribute('viewBox','0 0 '+width+' 390');
+  graph.style.width='100%';
+  for(let y=bounds.min;y<=bounds.max;y++){
+    grid+='<path d="M64 '+py(y)+'H'+right+'" stroke="'+(y===0?'#25312f':'#dce3df')+'" stroke-width="'+(y===0?2:1)+'"/>'+
       '<text x="51" y="'+(py(y)+5)+'" text-anchor="end">'+y+'</text>';
   }
-  for(let index=0;index<5;index++){
-    const [n,d]=pointAngle(index);
+  for(let index=0;index<range.count;index++){
+    const [n,d]=fraction(range.min+index,2*current.B);
     grid+='<path d="M'+px(index)+' 52V308" stroke="'+(n===0?'#25312f':'#c6d1ca')+'" stroke-width="'+(n===0?2:1)+'"/>'+
       svgMathLabel(n,d,px(index),337);
     if(points[index]!==null)grid+='<circle cx="'+px(index)+'" cy="'+py(points[index])+'" r="6" fill="#24558c" stroke="white" stroke-width="1.5"/>';
   }
-  if(showCurve){
+  const curves=showTransformations?transformationSteps(current).filter(stage=>!hiddenTransformations.has(stage.color)):showCurve?[{...current,color:'#285b45',dash:''}]:[];
+  const [startN,startD]=fraction(range.min,2*current.B);
+  const start=startN*Math.PI/startD;
+  for(const curve of curves){
     let path='';
-    for(let i=0;i<=240;i++){
-      const angle=2*Math.PI*i/240;
-      const y=current.D+current.sign*current.A*Math[current.fn](angle);
-      path+=(i?' L':'M')+px(4*i/240)+' '+py(y);
+    for(let i=0;i<=480;i++){
+      const x=start+last*Math.PI/(2*current.B)*i/480;
+      const y=curve.D+curve.sign*curve.A*Math[curve.fn](curve.B*(x+curve.C*Math.PI/2));
+      path+=(i?' L':'M')+px(last*i/480)+' '+py(y);
     }
-    grid+='<path d="'+path+'" fill="none" stroke="#285b45" stroke-width="3"/>';
+    grid+='<path d="'+path+'" fill="none" stroke="'+curve.color+'" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="'+curve.dash+'"/>';
   }
   if(keyboardCursor)grid+='<circle cx="'+px(cursorIndex)+'" cy="'+py(cursorY)+'" r="10" fill="none" stroke="#b87f20" stroke-dasharray="3 2" stroke-width="2"/>';
   byId('graph').innerHTML='<g font-family="system-ui,sans-serif" font-size="16" fill="#25312f">'+grid+
-    '<text x="45" y="36" font-family="serif" font-style="italic" font-size="19">y</text><text x="280" y="379" text-anchor="middle"><tspan font-family="serif" font-style="italic" font-size="19">x</tspan><tspan> (radians)</tspan></text></g>';
-  byId('graph').setAttribute('aria-label','One period from '+piLabel(...pointAngle(0),false)+' to '+piLabel(...pointAngle(4),false)+' radians; y from '+axisData.min+' to '+axisData.max+'.');
-  byId('selection').textContent=points.filter(point=>point!==null).length+' of 5 points selected.'+
+    '<text x="45" y="36" font-family="serif" font-style="italic" font-size="19">y</text><text x="'+(64+right)/2+'" y="379" text-anchor="middle"><tspan font-family="serif" font-style="italic" font-size="19">x</tspan><tspan> (radians)</tspan></text></g>';
+  byId('graph').setAttribute('aria-label','Graph from '+piLabel(range.min,2*current.B,false)+' to '+piLabel(range.max,2*current.B,false)+' radians; y from '+bounds.min+' to '+bounds.max+'.');
+  byId('selection').textContent=points.filter(point=>point!==null).length+' points selected (at least 5 required).'+
     (keyboardCursor?' Cursor on vertical line '+(cursorIndex+1)+', y = '+cursorY+'.':'');
 }
 function selectPoint(index,y){
-  if(!axisData||index<0||index>4||y<axisData.min||y>axisData.max)return;
-  points[index]=y;showCurve=false;byId('graph-feedback').textContent='';drawGraph();
+  if(!axisData||index<0||index>=tickRange().count||y<axisData.min||y>axisData.max)return;
+  points[index]=y;showCurve=false;showTransformations=false;
+  byId('graph-legend').hidden=true;byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');byId('graph-feedback').textContent='';drawGraph();
 }
 function checkGraph(){
+  showTransformations=false;byId('graph-legend').hidden=true;
+  byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
   const target=byId('graph-feedback');
-  if(points.some(point=>point===null)){
-    target.className='feedback input';target.textContent='Select one point on each of the five vertical lines.';return;
+  const selected=points.filter(point=>point!==null).length;
+  if(selected<5){
+    target.className='feedback input';target.textContent='Select at least five points on different vertical lines.';
+    showCurve=false;drawGraph();return;
   }
-  const count=points.filter((value,index)=>value===current.levels[index]).length;
-  showCurve=count===5;
+  const count=points.filter((value,index)=>value!==null&&value===expectedAt(index)).length;
+  showCurve=count===selected;
   target.className='feedback '+(showCurve?'good':'bad');
-  target.textContent=showCurve?'Correct!':count+' of 5 points are correct. Start with the sine or cosine pattern, then apply the reflection, amplitude and vertical shift.';
+  target.textContent=showCurve?'Correct!':count+' of '+selected+' points are correct. Start with the sine or cosine pattern, then apply the reflection, amplitude and vertical shift.';
   drawGraph();
 }
 function showSolution(){
@@ -230,23 +284,34 @@ function showSolution(){
     } else heading.textContent=title;
     const line=document.createElement('p');render(line,latex,plain);target.append(heading,line);
   }
-  step('Start with the basic graph','y=\\'+q.fn+'(x)');
-  if(q.sign<0)step('Reflect across the x-axis',equation({...q,A:1,B:1,C:0,D:0}));
-  if(q.A!==1)step('Stretch vertically by a factor of '+q.A,equation({...q,B:1,C:0,D:0}));
-  if(q.B!==1)step('Compress horizontally to '+(q.B===2?'half':'one third')+' of the original width',equation({...q,C:0,D:0}));
-  if(q.C!==0)step('Shift '+piLabel(Math.abs(q.C),2,false)+' '+(q.C>0?'left':'right'),equation({...q,D:0}),undefined,
-    {angle:piLabel(Math.abs(q.C),2),direction:q.C>0?'left':'right'});
-  if(q.D!==0)step('Shift '+Math.abs(q.D)+' '+(q.D>0?'up':'down'),equation(q));
+  const legend=byId('graph-legend');legend.replaceChildren();
+  hiddenTransformations.clear();
+  for(const stage of transformationSteps(q)){
+    step(stage.title,equation(stage),undefined,stage.formattedTitle);
+    const line=target.lastChild;
+    line.prepend(lineSwatch(stage),stage.style+': ');
+    const entry=document.createElement('label');
+    const toggle=document.createElement('input');
+    toggle.type='checkbox';toggle.checked=true;
+    toggle.setAttribute('aria-label','Show '+stage.title.toLowerCase());
+    toggle.addEventListener('change',()=>{
+      if(toggle.checked)hiddenTransformations.delete(stage.color);
+      else hiddenTransformations.add(stage.color);
+      drawGraph();
+    });
+    const expression=document.createElement('span');render(expression,equation(stage));
+    entry.append(toggle,lineSwatch(stage),expression);legend.append(entry);
+  }
   step('Minimum and maximum',
     'y_{\\min}='+q.D+'-'+q.A+'='+q.min+'\\quad y_{\\max}='+q.D+'+'+q.A+'='+q.max,
     'Minimum = '+q.min+', maximum = '+q.max);
   step('Find the period','T=\\frac{2\\pi}{'+q.B+'}='+piLabel(2,q.B),'Period = '+piLabel(2,q.B,false));
   step('Divide the period into four equal steps','\\frac{T}{4}='+piLabel(1,2*q.B),'Quarter period = '+piLabel(1,2*q.B,false));
   const explanation=document.createElement('p');
-  explanation.textContent='Start where the expression inside the function is zero. Use the five basic '+q.fn+' values, then multiply by the signed amplitude and add the vertical shift.';
+  explanation.textContent='You can start at x = 0 or where the expression inside the function is zero. The example below uses the second starting point. Apply the transformations to the basic '+q.fn+' values.';
   target.append(explanation);
   const table=document.createElement('table');
-  const caption=document.createElement('caption');caption.textContent='Five points over one period';table.append(caption);
+  const caption=document.createElement('caption');caption.textContent='Example points over one period';table.append(caption);
   for(const [rowIndex,heading] of ['x','y'].entries()){
     const row=document.createElement('tr'),label=document.createElement('th');label.scope='row';render(label,heading);row.append(label);
     for(let i=0;i<5;i++){
@@ -256,7 +321,8 @@ function showSolution(){
   }
   target.append(table);
   if(!axisData){axisData={min:q.min,max:q.max,period:2*Math.PI/q.B};resetPoints();}
-  byId('graph-panel').hidden=false;showCurve=true;drawGraph();
+  byId('graph-panel').hidden=false;showCurve=true;showTransformations=true;
+  legend.hidden=false;drawGraph();
   target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
 }
 document.addEventListener('DOMContentLoaded',()=>{
@@ -270,15 +336,16 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!axisData)return;
     const point=graph.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
     const local=point.matrixTransform(graph.getScreenCTM().inverse());
-    if(local.x<48||local.x>512||local.y<44||local.y>316)return;
-    const index=Math.round((local.x-64)/108),y=Math.round(axisData.min+(308-local.y)*(axisData.max-axisData.min)/256);
+    if(local.x<48||local.x>px(tickRange().count-1)+16||local.y<44||local.y>316)return;
+    const bounds=graphBounds();
+    const index=Math.round((local.x-64)/108),y=Math.round(bounds.min+(308-local.y)*(bounds.max-bounds.min)/256);
     keyboardCursor=false;selectPoint(index,y);
   });
   graph.addEventListener('keydown',event=>{
     if(!axisData)return;
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){
       event.preventDefault();keyboardCursor=true;
-      cursorIndex=Math.max(0,Math.min(4,cursorIndex+(event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0)));
+      cursorIndex=Math.max(0,Math.min(tickRange().count-1,cursorIndex+(event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0)));
       cursorY=Math.max(axisData.min,Math.min(axisData.max,cursorY+(event.key==='ArrowUp'?1:event.key==='ArrowDown'?-1:0)));
       drawGraph();
     }else if(event.key==='Enter'||event.key===' '){event.preventDefault();selectPoint(cursorIndex,cursorY);}

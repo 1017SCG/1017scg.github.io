@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Integrating Basic Functions | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 28px;font-size:28px}
+.join{font-size:15px;color:#58645f}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;overflow-x:auto;overflow-y:hidden;line-height:1.8}
+.preview-label+span{display:block;min-height:48px;padding:10px 0}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+.preview-label{display:block;font-size:12px;color:#68736d}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Integrating Basic Functions</h1>
+  <p class="prompt">Find the indefinite integral. Simplify your answer and include the constant of integration, <span id="constant-symbol">C</span>. <span id="domain"></span></p>
+  <div id="question" class="terms"></div>
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="Your answer" aria-describedby="hint" autocomplete="off" placeholder="Your answer">
+      <div><span class="preview-label">Preview</span><span id="preview"></span></div>
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <p id="hint" class="prompt">Use ^ for powers and / for fractions (e.g. x^3/3). Use sin(x), cos(x), ln(x), e^x, and +C. Trigonometric functions use radians.</p>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current;
+function generateQuestion(){
+  const available=['power','constant','sin','cos','reciprocal','exp'],terms=[];
+  const count=choose([2,3]);
+  for(let i=0;i<count;i++){
+    const type=available.splice(Math.floor(Math.random()*available.length),1)[0];
+    terms.push({type,power:type==='power'?choose([1,2,3,4,5]):0,coefficient:choose([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6])});
+  }
+  return terms;
+}
+function integral(term){
+  const {type,power,coefficient}=term;
+  if(type==='power')return {type:'power',power:power+1,coefficient:coefficient/(power+1)};
+  if(type==='constant')return {type:'power',power:1,coefficient};
+  if(type==='sin')return {type:'cos',power:0,coefficient:-coefficient};
+  if(type==='cos')return {type:'sin',power:0,coefficient};
+  if(type==='reciprocal')return {type:'ln',power:0,coefficient};
+  return {type:'exp',power:0,coefficient};
+}
+function fraction(value){
+  for(let denominator=1;denominator<=120;denominator++){
+    const numerator=Math.round(value*denominator);
+    if(Math.abs(numerator/denominator-value)<1e-10)return [numerator,denominator];
+  }
+  throw Error('Unsupported fraction');
+}
+function format(terms,latex=true){
+  return terms.filter(t=>t.coefficient!==0).map((t,index)=>{
+    const [n,d]=fraction(Math.abs(t.coefficient)),sign=t.coefficient<0?'-':index?'+':'';
+    const basis=t.type==='power'?'x'+(t.power===1?'':latex?'^{'+t.power+'}':'^'+t.power):t.type==='exp'?'e^x':t.type==='constant'?'':t.type==='reciprocal'?'':t.type==='lnabs'?(latex?'\\ln\\left|x\\right|':'ln(abs(x))'):(latex?'\\':'')+t.type+'(x)';
+    if(t.type==='reciprocal')return sign+(latex?'\\frac{'+n+'}{x}':n+'/x');
+    if(d!==1)return sign+(latex?'\\frac{'+(n===1?'':n)+basis+'}{'+d+'}':(n===1?'':n)+basis+'/'+d);
+    return sign+(n===1&&basis?'':n)+basis;
+  }).join('')||'0';
+}
+// Parse algebra into sums of basis terms without executing student input.
+function parse(text){
+  let source=text.replace(/[−–]/g,'-').replace(/\s/g,'').replace(/c/g,'C');
+  // Restore lowercase function names after accepting a lowercase integration constant.
+  source=source.replace(/Cos/g,'cos');
+  if(!source||source.length>300)return null;
+  const tokens=source.match(/\d+(?:\.\d+)?|sin|cos|ln|abs|[xCe()+*/^\-]/g);
+  if(!tokens||tokens.join('')!==source)return null;
+  let index=0;
+  const scalar=n=>new Map([['constant',n]]);
+  const clean=m=>new Map([...m].filter(([,v])=>Math.abs(v)>1e-12));
+  const add=(a,b,sign=1)=>{const m=new Map(a);for(const [k,v]of b)m.set(k,(m.get(k)||0)+sign*v);return clean(m);};
+  function multiply(a,b){
+    const m=new Map();
+    for(const [ka,va]of a)for(const [kb,vb]of b){
+      let key;
+      if(ka==='constant')key=kb;else if(kb==='constant')key=ka;
+      else if(ka.startsWith('power:')&&kb.startsWith('power:')){const power=Number(ka.slice(6))+Number(kb.slice(6));key=power===0?'constant':'power:'+power;}
+      else throw Error('Unsupported product');
+      m.set(key,(m.get(key)||0)+va*vb);
+    }
+    return clean(m);
+  }
+  function atom(){
+    const token=tokens[index++];
+    if(token==='('){const value=sum();if(tokens[index++]!==')')throw Error();return value;}
+    if(token==='x')return new Map([['power:1',1]]);
+    if(token==='C')return new Map([['C',1]]);
+    if(token==='e'){if(tokens[index++]!=='^'||tokens[index++]!=='x')throw Error();return new Map([['exp',1]]);}
+    if(['sin','cos','ln'].includes(token)){
+      if(tokens[index++]!=='(')throw Error();
+      if(token==='ln'&&tokens[index]==='abs'){
+        index++;if(tokens[index++]!=='('||tokens[index++]!=='x'||tokens[index++]!==')'||tokens[index++]!==')')throw Error();
+        return new Map([['lnabs',1]]);
+      }
+      if(tokens[index++]!=='x'||tokens[index++]!==')')throw Error();return new Map([[token,1]]);
+    }
+    if(token&&/^\d/.test(token)){const value=Number(token);if(!Number.isFinite(value)||value>1e6)throw Error();return scalar(value);}
+    throw Error();
+  }
+  function power(){
+    let result=atom();
+    if(tokens[index]==='^'){
+      index++;let sign=1;if(tokens[index]==='-'){sign=-1;index++;}
+      const exponent=sign*Number(tokens[index++]);if(!Number.isInteger(exponent)||Math.abs(exponent)>12)throw Error();
+      if(result.size!==1)throw Error();const [key,value]=[...result][0];
+      if(key==='power:1'&&value===1)result=new Map([[exponent===0?'constant':'power:'+exponent,1]]);
+      else if(key==='constant')result=scalar(value**exponent);else throw Error();
+    }
+    return result;
+  }
+  function unary(){if(tokens[index]==='+'){index++;return unary();}if(tokens[index]==='-'){index++;return multiply(scalar(-1),unary());}return power();}
+  function product(){
+    let result=unary();
+    while(index<tokens.length){
+      const token=tokens[index];
+      if(token==='*'){index++;result=multiply(result,unary());}
+      else if(token==='/'){
+        index++;const divisor=unary();if(divisor.size!==1)throw Error();const [key,value]=[...divisor][0];if(value===0)throw Error();
+        if(key==='constant')result=multiply(result,scalar(1/value));
+        else if(key.startsWith('power:'))result=multiply(result,new Map([['power:'+(-Number(key.slice(6))),1/value]]));else throw Error();
+      }else if(token==='('||token==='x'||token==='C'||token==='e'||['sin','cos','ln'].includes(token)||/^\d/.test(token))result=multiply(result,unary());
+      else break;
+    }
+    return result;
+  }
+  function sum(){let result=product();while(tokens[index]==='+'||tokens[index]==='-'){const sign=tokens[index++]==='+'?1:-1;result=add(result,product(),sign);}return result;}
+  try{const result=clean(sum());if(index!==tokens.length||[...result.values()].some(v=>!Number.isFinite(v)||Math.abs(v)>1e9))return null;return result;}catch{return null;}
+}
+function key(term){return term.type==='power'?'power:'+term.power:term.type;}
+function assess(text,terms){
+  const answer=parse(text);
+  if(!answer)return ['input','Check your input. Use forms such as x^3/3, sin(x), cos(x), ln(x), e^x, and +C.'];
+  const expected=new Map(terms.map(integral).map(t=>[key(t),t.coefficient]));
+  const varying=new Map();
+  for(const [basis,value] of answer){
+    if(basis==='C'||basis==='constant')continue;
+    const k=basis==='lnabs'?'ln':basis;
+    varying.set(k,(varying.get(k)||0)+value);
+  }
+  for(const [k,value] of varying)if(Math.abs(value)<1e-12)varying.delete(k);
+  if(varying.size!==expected.size||[...expected].some(([k,v])=>Math.abs((varying.get(k)??Infinity)-v)>1e-9))return ['bad','Not quite. Integrate each term separately. For power terms, increase the power by one and divide by the new power. Check the signs for sine and cosine.'];
+  if(!answer.has('C'))return ['close','Your integration is correct. Include the constant of integration, +C.'];
+  return ['good','Correct!'];
+}
+function render(target,latex,plain=latex){if(window.katex)window.katex.render(latex,target,{throwOnError:false});else target.textContent=plain;}
+function preview(parsed){
+  const terms=[];
+  for(const [k,coefficient]of parsed){if(k==='C')continue;const power=k.startsWith('power:')?Number(k.slice(6)):0;terms.push({type:k.startsWith('power:')?'power':k,power,coefficient});}
+  return (terms.length?format(terms):'')+(parsed.has('C')?(terms.length&&parsed.get('C')>0?'+':'')+(parsed.get('C')===1?'':parsed.get('C')===-1?'-':parsed.get('C'))+'C':'')||'0';
+}
+function newQuestion(){
+  let next=generateQuestion();while(current&&format(next)===format(current))next=generateQuestion();current=next;
+  render(byId('question'),'\\displaystyle\\int\\left('+format(current)+'\\right)\\,dx');
+  if(current.some(t=>t.type==='reciprocal'))render(byId('domain'),'\\text{Assume }x>0.');else byId('domain').textContent='';
+  byId('answer').value='';byId('preview').textContent='';byId('feedback').textContent='';byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+}
+function showSolution(){
+  const target=byId('solution');target.replaceChildren();
+  function heading(text){const h=document.createElement('strong');h.className='final-heading';h.textContent=text;target.append(h);}
+  function math(latex){const p=document.createElement('p');render(p,'\\displaystyle '+latex);target.append(p);}
+  for(const term of current){
+    const title={power:'Use the power rule',constant:'Integrate the constant',sin:'Integrate sine',cos:'Integrate cosine',reciprocal:'Integrate the reciprocal term',exp:'Integrate the exponential term'}[term.type];heading(title);
+    if(term.type==='power'){const p=document.createElement('p');p.textContent='Increase the power by one and divide by the new power. Keep the coefficient.';target.append(p);math('\\int '+format([term])+'\\,dx=\\frac{'+term.coefficient+'x^{'+term.power+'+1}}{'+term.power+'+1}='+format([integral(term)]));}
+    else math('\\int '+format([term])+'\\,dx='+format([integral(term)]));
+  }
+  const note=document.createElement('p');note.textContent='Combine the results and include one constant of integration.';target.append(note);
+  heading('Final answer');math('\\int\\left('+format(current)+'\\right)\\,dx='+format(current.map(integral))+'+C');
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  render(byId('constant-symbol'),'C');
+  byId('form').addEventListener('submit',event=>{event.preventDefault();const [kind,message]=assess(byId('answer').value,current);byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;});
+  byId('answer').addEventListener('input',()=>{const parsed=parse(byId('answer').value);if(parsed){try{render(byId('preview'),preview(parsed));}catch{byId('preview').textContent='';}}else byId('preview').textContent='';});
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+
+</script>
+</body>
+</html>

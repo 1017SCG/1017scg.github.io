@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finding Tangent Line | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{padding:12px 0 24px;font-size:25px;overflow-x:auto}
+.terms>div{padding:8px 0}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:160px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+<style>
+.point-entry{border:0;padding:0;margin:12px 0;display:flex;gap:12px;flex-wrap:wrap}
+.point-entry legend{font-size:15px;margin-bottom:6px}
+.point-entry label{display:flex;align-items:center;gap:8px}
+.point-entry input{width:110px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Finding Tangent Line</h1>
+  <p class="prompt">Find the equation of the tangent line at the given value of <span id="input-variable"></span>.<br>Give your answer in the form <span id="equation-form"></span>.</p>
+  <div id="question" class="terms"></div>
+  <div id="given" style="font-size:20px;margin-bottom:20px"></div>
+  <form id="form">
+    <label for="answer" style="display:block;font-size:15px;margin-bottom:6px">Tangent equation</label>
+    <input id="answer" type="text" autocomplete="off" placeholder="For example: y=2x+3" style="width:300px">
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current;
+function evaluate(coefficients,x){
+  return coefficients.reduceRight((sum,coefficient)=>sum*x+coefficient,0);
+}
+function differentiated(coefficients){
+  return coefficients.slice(1).map((value,index)=>value*(index+1));
+}
+function polynomial(coefficients,x=null){
+  return coefficients.map((coefficient,power)=>({coefficient,power})).reverse()
+    .filter(term=>term.coefficient!==0)
+    .map(({coefficient,power},index)=>{
+      const sign=coefficient<0?'-':index?'+':'';
+      const magnitude=Math.abs(coefficient);
+      if(power===0)return sign+magnitude;
+      const variable=x===null?'x':'('+x+')';
+      const exponent=power===1?'':'^{'+power+'}';
+      return sign+(x===null?(magnitude===1?'':magnitude):magnitude+'\\times ')+variable+exponent;
+    }).join('')||'0';
+}
+function factor(root){return root===0?'x':'(x'+(root<0?'+':'-')+Math.abs(root)+')';}
+function render(target,latex,plain=latex){
+  if(window.katex)window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+function renderHeading(target,text){
+  for(const [index,part] of text.split(/\b([xy])\b/).entries()){
+    if(index%2===0)target.append(part);
+    else{const variable=document.createElement('span');render(variable,part);target.append(variable);}
+  }
+}
+function parseEquation(text) {
+  const source=text.replace(/[−–]/g,'-').replace(/\s/g,'');
+  const match=source.length<=100 && source.match(/^y=(.+)$/i);
+  if(!match) return null;
+  const expression=match[1];
+  const pattern=/([+-]?)(\d*)(\*?x)?/gy;
+  let position=0, m=0, c=0, terms=0;
+  while(position<expression.length) {
+    pattern.lastIndex=position;
+    const term=pattern.exec(expression);
+    if(!term || !term[0] || (!term[2] && !term[3]) || (terms && !term[1])) return null;
+    const coefficient=Number(term[2]||1)*(term[1]==='-'?-1:1);
+    if(!Number.isSafeInteger(coefficient)) return null;
+    if(term[3]) m+=coefficient;
+    else c+=coefficient;
+    position=pattern.lastIndex;
+    terms++;
+  }
+  return {m,c,terms};
+}
+
+function equation(m,c) {
+  const variable=m===0?'':m===1?'x':m===-1?'-x':m+'x';
+  return variable+(c===0?(variable?'':'0'):(c>0 && variable?'+':'')+c);
+}
+
+
+function generateQuestion(){
+  const type=choose(['polynomial','polynomial','exponential','logarithmic','sin','cos']);
+  const a=choose([-4,-3,-2,-1,1,2,3,4]),b=choose([-3,-2,-1,1,2,3]),d=choose([-4,-3,-2,-1,0,1,2,3,4]);
+  let x,y,m,coefficients;
+  if(type==='polynomial'){
+    const degree=choose([2,3,4]);coefficients=Array(degree+1).fill(0);coefficients[degree]=a;coefficients[1]=b;coefficients[0]=d;
+    x=choose([-2,-1,0,1,2]);y=evaluate(coefficients,x);m=evaluate(differentiated(coefficients),x);
+  }else{
+    x=type==='logarithmic'?1:0;
+    y=(type==='exponential'||type==='cos'?a:0)+b*x+d;
+    m=(type==='cos'?0:a)+b;
+  }
+  return {type,a,b,d,x,y,m,c:y-m*x,coefficients,signature:[type,a,b,d,x,coefficients?.length].join(',')};
+}
+function signed(value){return value===0?'':(value<0?'-':'+')+Math.abs(value);}
+function coefficient(value){return value===1?'':value===-1?'-':String(value);}
+function formatFunction(q,x=null){
+  if(q.type==='polynomial')return polynomial(q.coefficients,x);
+  const input=x===null?'x':String(x);
+  const first=q.type==='exponential'?'e^{'+input+'}':(q.type==='logarithmic'?'\\ln':'\\'+q.type)+'\\left('+input+'\\right)';
+  return coefficient(q.a)+first+(x===null?equation(q.b,q.d).replace(/^/,q.b>0?'+':''):
+    (q.b>0?'+':'-')+Math.abs(q.b)+'\\times('+input+')'+signed(q.d));
+}
+function derivativeLatex(q,x=null){
+  if(q.type==='polynomial')return polynomial(differentiated(q.coefficients),x);
+  const input=x===null?'x':String(x);
+  if(q.type==='logarithmic')return '\\frac{'+q.a+'}{'+input+'}'+signed(q.b);
+  if(q.type==='exponential')return coefficient(q.a)+'e^{'+input+'}'+signed(q.b);
+  const a=q.type==='cos'?-q.a:q.a;
+  return coefficient(a)+(q.type==='cos'?'\\sin':'\\cos')+'\\left('+input+'\\right)'+signed(q.b);
+}
+function assess(text,q){
+  const answer=parseEquation(text);
+  if(!answer)return ['input','Enter your tangent equation in the form y=mx+c, for example y=2x+3.'];
+  if(answer.m!==q.m)return ['bad','Not quite. Differentiate the function, then substitute the given value of x to find the tangent gradient.'];
+  if(answer.c!==q.c)return ['bad','Your gradient is correct. Substitute the given value of x into the original function to find the point, then use the point–gradient formula.'];
+  if(answer.terms>Math.max(1,Number(q.m!==0)+Number(q.c!==0)))return ['close','Your equation is equivalent. Combine like terms to simplify it.'];
+  return ['good','Correct!'];
+}
+function newQuestion(){
+  let q=generateQuestion();while(q.signature===current?.signature)q=generateQuestion();current=q;
+  render(byId('question'),'y='+formatFunction(q));render(byId('given'),'x='+q.x);
+  byId('answer').value='';byId('feedback').textContent='';byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+}
+function showSolution(){
+  const q=current,target=byId('solution');target.replaceChildren();
+  function step(title,latex){const h=document.createElement('strong');h.className='final-heading';renderHeading(h,title);const p=document.createElement('p');render(p,latex);target.append(h,p);}
+  step('Find the point on the curve','y='+formatFunction(q,q.x)+'='+q.y);
+  step('Point of tangency','('+q.x+','+q.y+')');
+  step('Differentiate the function','\\frac{dy}{dx}='+derivativeLatex(q));
+  step('Substitute x = '+q.x+' to find the tangent gradient','m='+derivativeLatex(q,q.x)+'='+q.m);
+  step('Use the point–gradient formula','y-y_1=m(x-x_1)');
+  const left='y'+signed(-q.y),shift='x'+signed(-q.x);
+  step('Substitute the point and gradient',left+'='+(q.m===0?'0':coefficient(q.m)+'('+shift+')'));
+  step('Expand and simplify',left+'='+equation(q.m,-q.m*q.x));
+  step('Final answer','y='+equation(q.m,q.c));
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  render(byId('input-variable'),'x');render(byId('equation-form'),'y=mx+c');
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();const [kind,message]=assess(byId('answer').value,current);
+    byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+
+</script>
+</body>
+</html>

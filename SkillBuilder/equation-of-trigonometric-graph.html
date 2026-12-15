@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finding the Equation of a Trigonometric Graph | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 24px;font-size:28px}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:5px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+<style>
+.preview-label{display:block;font-size:12px;color:#68736d}
+#preview{font-size:21px;min-height:56px;padding:12px 0;overflow-x:auto;overflow-y:hidden}
+</style>
+<style>
+#graph{display:block;width:100%;max-width:560px;height:auto;margin:18px 0}
+.forms{font-size:19px;overflow-x:auto;padding:8px 0}
+</style>
+</head>
+<body>
+<main>
+<a class="back-link" href="index.html">← Skill Builder</a>
+<h1>Finding the Equation of a Trigonometric Graph</h1>
+<p class="prompt">Find an equation that fits the graph, using either form below. Work in radians.</p>
+<div id="sine-form" class="forms"></div>
+<div id="cosine-form" class="forms"></div>
+<svg id="graph" viewBox="0 0 560 390" role="img"></svg>
+<form id="form">
+<div class="answer-row">
+<input id="answer" aria-label="Equation of the graph" aria-describedby="hint" autocomplete="off" placeholder="y = ...">
+<div><span class="preview-label">Preview</span><div id="preview"></div></div>
+</div>
+<p id="hint" class="hint">Use sin, cos, brackets and pi. For example, y=2sin(3(x+pi/2))-1.</p>
+<div class="actions">
+<button type="submit">Check Answer</button>
+<button type="button" id="next">New Question</button>
+<button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+</div>
+</form>
+<div id="feedback" class="feedback" role="status"></div>
+<div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current;
+function gcd(a,b){while(b)[a,b]=[b,a%b];return Math.abs(a);}
+function fraction(n,d){const divisor=gcd(n,d);return [n/divisor,d/divisor];}
+function piLabel(n,d=1,latex=true){
+  [n,d]=fraction(n,d);
+  if(n===0)return '0';
+  const sign=n<0?'-':'',magnitude=Math.abs(n),top=(magnitude===1?'':magnitude)+(latex?'\\pi':'π');
+  return sign+(d===1?top:latex?'\\frac{'+top+'}{'+d+'}':top+'/'+d);
+}
+function generateQuestion(){
+  const fn=choose(['sin','cos']),sign=choose([-1,1]),A=choose([1,2,3,4]),B=choose([1,2,3]);
+  const C=choose([-2,-1,0,1,2]),D=choose([-4,-3,-2,-1,0,1,2,3,4]);
+  return {fn,sign,A,B,C,D,min:D-A,max:D+A,
+    levels:(fn==='sin'?[0,1,0,-1,0]:[1,0,-1,0,1]).map(value=>D+sign*A*value),
+    signature:[fn,sign,A,B,C,D].join(',')};
+}
+function equation(q){
+  const shift=q.C===0?'':(q.C>0?'+':'-')+piLabel(Math.abs(q.C),2);
+  const argument=q.B===1?'x'+shift:q.B+'\\left(x'+shift+'\\right)';
+  return 'y='+(q.sign<0?'-':'')+(q.A===1?'':q.A)+'\\'+q.fn+'\\left('+argument+'\\right)'+(q.D>0?'+'+q.D:q.D<0?q.D:'');
+}
+function svgMathLabel(n,d,x,y){
+  const text=piLabel(n,d,false),[top,bottom]=text.split('/');
+  const numeratorWidth=[...top].reduce((width,character)=>width+(character==='π'?10:character==='-'?6:8.5),0);
+  const barHalfWidth=Math.max(numeratorWidth,(bottom?.length??0)*8.5)/2+1.5;
+  return '<g transform="translate('+x+' '+y+')" text-anchor="middle" font-family="serif" font-size="17">'+
+    (bottom?'<text y="-5">'+top+'</text><path d="M-'+barHalfWidth+' 0H'+barHalfWidth+'" stroke="currentColor"/><text y="15">'+bottom+'</text>':'<text y="6">'+top+'</text>')+'</g>';
+}
+
+function render(target,latex,plain=latex){
+  if(window.katex)window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+function pointAngle(index,q=current){return fraction(index,2*q.B);}
+function valueAtQuarter(index,q=current){
+  const phase=((index+q.B*q.C)%4+4)%4;
+  return q.D+q.sign*q.A*(q.fn==='sin'?[0,1,0,-1]:[1,0,-1,0])[phase];
+}
+function drawGraph(){
+  const q=current,min=q.min-1,max=q.max+1;
+  const px=index=>64+108*index,py=y=>308-(y-min)*256/(max-min);
+  let grid='';
+  for(let y=min;y<=max;y++){
+    grid+='<path d="M64 '+py(y)+'H496" stroke="'+(y===0?'#25312f':'#dce3df')+'" stroke-width="'+(y===0?2:1)+'"/>'+
+      '<text x="51" y="'+(py(y)+5)+'" text-anchor="end">'+y+'</text>';
+  }
+  for(let index=0;index<5;index++){
+    const [n,d]=pointAngle(index);
+    grid+='<path d="M'+px(index)+' 52V308" stroke="'+(n===0?'#25312f':'#c6d1ca')+'" stroke-width="'+(n===0?2:1)+'"/>'+
+      svgMathLabel(n,d,px(index),337);
+  }
+  let path='';
+  for(let i=0;i<=320;i++){
+    const x=2*Math.PI*i/(320*q.B);
+    const y=q.D+q.sign*q.A*Math[q.fn](q.B*(x+q.C*Math.PI/2));
+    path+=(i?' L':'M')+px(4*i/320)+' '+py(y);
+  }
+  grid+='<path d="'+path+'" fill="none" stroke="#24558c" stroke-width="3"/>';
+  byId('graph').innerHTML='<g font-family="system-ui,sans-serif" font-size="16" fill="#25312f">'+grid+
+    '<text x="45" y="36" font-family="serif" font-style="italic" font-size="19">y</text><text x="280" y="379" text-anchor="middle"><tspan font-family="serif" font-style="italic" font-size="19">x</tspan> (radians)</text></g>';
+  byId('graph').setAttribute('aria-label','Trigonometric curve from '+piLabel(...pointAngle(0),false)+' to '+piLabel(...pointAngle(4),false)+
+    ' radians. Five quarter-period values, from left to right, are '+Array.from({length:5},(_,i)=>valueAtQuarter(i,q)).join(', ')+'.');
+}
+
+// Canonical harmonic coefficients recognise equivalent sine/cosine expressions.
+// Each wave is represented as S sin(w x) + C cos(w x), with w positive.
+function model(constant=0,linear=0,waves=[]){return {constant,linear,waves};}
+function scale(value,factor){
+  return model(value.constant*factor,value.linear*factor,value.waves.map(w=>({frequency:w.frequency,sine:w.sine*factor,cosine:w.cosine*factor})));
+}
+function add(left,right,sign=1){
+  const adjusted=scale(right,sign);
+  return model(left.constant+adjusted.constant,left.linear+adjusted.linear,[...left.waves,...adjusted.waves]);
+}
+function scalar(value){return value.linear===0 && value.waves.length===0;}
+function wave(fn,argument){
+  if(argument.waves.length)throw Error('Use a linear expression inside sin or cos.');
+  if(argument.linear===0)return model(Math[fn](argument.constant));
+  const phase=argument.constant%(2*Math.PI),direction=Math.sign(argument.linear);
+  return model(0,0,[{frequency:Math.abs(argument.linear),
+    sine:direction*(fn==='sin'?Math.cos(phase):-Math.sin(phase)),
+    cosine:fn==='sin'?Math.sin(phase):Math.cos(phase)}]);
+}
+function parse(text){
+  const input=text.trim().toLowerCase().replace(/[−–]/g,'-').replace(/π/g,'pi').replace(/\[/g,'(').replace(/\]/g,')').replace(/\s/g,'').replace(/^y=/,'');
+  if(!input||input.length>200)throw Error('Enter an equation, for example y=2sin(x)+1.');
+  const tokens=input.match(/sin|cos|pi|x|(?:\d+(?:\.\d*)?|\.\d+)|[()+*/-]/g)??[];
+  if(tokens.join('')!==input||tokens.length>120)throw Error('Use numbers, x, pi, sin, cos and brackets.');
+  let index=0;
+  function atom(){
+    const token=tokens[index++];
+    if(token==='+'||token==='-'){
+      const value=atom();
+      return {value:scale(value.value,token==='-'?-1:1),tex:token+'\\left('+value.tex+'\\right)'};
+    }
+    if(token==='x')return {value:model(0,1),tex:'x'};
+    if(token==='pi')return {value:model(Math.PI),tex:'\\pi'};
+    if(/^(?:\d|\.\d)/.test(token??'')){
+      if(token.replace('.','').length>6)throw Error('Use smaller numerical values.');
+      return {value:model(Number(token)),tex:token};
+    }
+    if(token==='('||token==='sin'||token==='cos'){
+      const fn=token!=='(';
+      if(fn&&tokens[index++]!=='(')throw Error('Use brackets after sin or cos.');
+      const expression=sum();
+      if(tokens[index++]!==')')throw Error('Check your brackets.');
+      return fn?{value:wave(token,expression.value),tex:'\\'+token+'\\left('+expression.tex+'\\right)'}:
+        {value:expression.value,tex:'\\left('+expression.tex+'\\right)'};
+    }
+    throw Error('Complete the expression and check your brackets.');
+  }
+  function product(){
+    let left=atom();
+    while(index<tokens.length){
+      let op=tokens[index];
+      if(op==='*'||op==='/')index++;
+      else if(['x','pi','sin','cos','('].includes(op)||/^(?:\d|\.\d)/.test(op))op='*';
+      else break;
+      const right=atom();
+      let value;
+      if(op==='/'){
+        if(!scalar(right.value)||right.value.constant===0)throw Error('Use a nonzero constant denominator.');
+        value=scale(left.value,1/right.value.constant);
+      }else{
+        if(!scalar(left.value)&&!scalar(right.value))throw Error('Use one sine or cosine term with a linear argument.');
+        value=scalar(left.value)?scale(right.value,left.value.constant):scale(left.value,right.value.constant);
+      }
+      left={value,tex:op==='/'?'\\frac{'+left.tex+'}{'+right.tex+'}':left.tex+'\\times '+right.tex};
+    }
+    return left;
+  }
+  function sum(){
+    let left=product();
+    while(tokens[index]==='+'||tokens[index]==='-'){
+      const op=tokens[index++],right=product();
+      left={value:add(left.value,right.value,op==='-'?-1:1),tex:left.tex+op+right.tex};
+    }
+    return left;
+  }
+  const answer=sum();
+  if(index!==tokens.length)throw Error('Check your brackets.');
+  return answer;
+}
+function harmonics(value){
+  const result=[];
+  for(const term of value.waves){
+    const existing=result.find(w=>Math.abs(w.frequency-term.frequency)<=1e-10);
+    if(existing){existing.sine+=term.sine;existing.cosine+=term.cosine;}
+    else result.push({...term});
+  }
+  return result.filter(w=>Math.abs(w.sine)>1e-9||Math.abs(w.cosine)>1e-9);
+}
+function equivalent(actual,expected){
+  if(!Number.isFinite(actual.constant)||!Number.isFinite(actual.linear))return false;
+  if(actual.waves.some(w=>![w.frequency,w.sine,w.cosine].every(Number.isFinite)))return false;
+  if(Math.abs(actual.constant-expected.constant)>1e-9||Math.abs(actual.linear-expected.linear)>1e-9)return false;
+  const left=harmonics(actual),right=harmonics(expected);
+  if(left.length!==right.length)return false;
+  return left.every(term=>right.some(w=>Math.abs(term.frequency-w.frequency)<1e-9 &&
+    Math.abs(term.sine-w.sine)<1e-9 && Math.abs(term.cosine-w.cosine)<1e-9));
+}
+function expectedModel(q){
+  return scale(wave(q.fn,model(q.B*q.C*Math.PI/2,q.B)),q.sign*q.A);
+}
+function assess(text,q){
+  try{
+    const expected=expectedModel(q);expected.constant=q.D;
+    if(equivalent(parse(text).value,expected))return ['good','Correct! Your equation fits the graph.'];
+    return ['bad','Not quite. Check the amplitude, period, horizontal shift, and vertical shift.'];
+  }catch(error){return ['input',error.message];}
+}
+function newQuestion(){
+  let next=generateQuestion();while(next.signature===current?.signature)next=generateQuestion();current=next;
+  drawGraph();byId('answer').value='';byId('preview').textContent='';byId('feedback').textContent='';
+  byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+}
+function showSolution(){
+  const harmonic=expectedModel(current).waves[0];
+  const useSine=Math.abs(harmonic.sine)>current.A/2;
+  const q={...current,fn:useSine?'sin':'cos',sign:Math.sign(useSine?harmonic.sine:harmonic.cosine),C:0};
+  const target=byId('solution');target.replaceChildren();
+  function step(title,latex,plain=latex){
+    const heading=document.createElement('strong');heading.className='final-heading';heading.textContent=title;
+    const line=document.createElement('p');render(line,latex,plain);target.append(heading,line);
+  }
+  step('Find the amplitude and vertical shift',
+    '|A|=\\frac{'+q.max+'-('+q.min+')}{2}='+q.A+'\\quad D=\\frac{'+q.max+'+('+q.min+')}{2}='+q.D,
+    'Amplitude = '+q.A+', vertical shift = '+q.D);
+  step('Read one full period from the graph','T='+piLabel(2,q.B));
+  step('Find the horizontal scale factor','B=\\frac{2\\pi}{T}='+q.B);
+  const start=document.createElement('p');
+  const angle=document.createElement('span');render(angle,piLabel(-q.C,2));
+  start.append('At the left end of the interval, ',angle,', the curve starts '+(q.fn==='sin'
+    ?'on the midline and moves '+(q.sign>0?'upwards.':'downwards.')
+    :'at a '+(q.sign>0?'maximum.':'minimum.')));
+  target.append(start);
+  step('Choose '+(q.sign<0?'negative ':'positive ')+q.fn+' with this starting point',
+    'A='+(q.sign*q.A)+'\\quad C='+piLabel(q.C,2));
+  step('One possible equation',equation(q));
+  const note=document.createElement('p');note.textContent='Equivalent sine or cosine equations are also correct.';target.append(note);
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  render(byId('sine-form'),'y=A\\sin\\left[B(x+C)\\right]+D');
+  render(byId('cosine-form'),'y=A\\cos\\left[B(x+C)\\right]+D');
+  byId('answer').addEventListener('input',()=>{
+    try{const expression=parse(byId('answer').value);render(byId('preview'),'y='+expression.tex,byId('answer').value);}
+    catch{byId('preview').textContent='';}
+  });
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();const [kind,message]=assess(byId('answer').value,current);
+    byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+</script>
+</body>
+</html>

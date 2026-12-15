@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finding Turning Points | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{padding:12px 0 24px;font-size:25px;overflow-x:auto}
+.terms>div{padding:8px 0}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:160px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+<style>
+.point-entry{border:0;padding:0;margin:12px 0;display:flex;gap:12px;flex-wrap:wrap}
+.point-entry legend{font-size:15px;margin-bottom:6px}
+.point-entry label{display:flex;align-items:center;gap:8px}
+.point-entry input{width:110px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Finding Turning Points</h1>
+  <p id="prompt" class="prompt">Use differentiation to find all turning points. Give both coordinates of each point as integers.</p>
+  <div id="question" class="terms"></div>
+  <form id="form">
+    <div id="answers"></div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current,inputs=[];
+
+function evaluate(coefficients,x){
+  return coefficients.reduceRight((sum,coefficient)=>sum*x+coefficient,0);
+}
+function differentiated(coefficients){
+  return coefficients.slice(1).map((value,index)=>value*(index+1));
+}
+function polynomial(coefficients,x=null){
+  return coefficients.map((coefficient,power)=>({coefficient,power})).reverse()
+    .filter(term=>term.coefficient!==0)
+    .map(({coefficient,power},index)=>{
+      const sign=coefficient<0?'-':index?'+':'';
+      const magnitude=Math.abs(coefficient);
+      if(power===0)return sign+magnitude;
+      const variable=x===null?'x':'('+x+')';
+      const exponent=power===1?'':'^{'+power+'}';
+      return sign+(x===null?(magnitude===1?'':magnitude):magnitude+'\\times ')+variable+exponent;
+    }).join('')||'0';
+}
+function factor(root){return root===0?'x':'(x'+(root<0?'+':'-')+Math.abs(root)+')';}
+function generateQuestion(){
+  const degree=choose([2,3,'exponential','logarithmic']);
+  if(degree==='logarithmic'){
+    const A=choose([1,2,3,4,5,6,7,8,9]);
+    const B=choose([1,2,3,4,5,6,7,8,9]);
+    const x=B/A,y=A*x-B*Math.log(x);
+    return {degree,A,B,roots:[x],points:[{x,y}],signature:'log:'+A+','+B};
+  }
+  if(degree==='exponential'){
+    const A=choose([1,2,3,4,5,6,7,8,9]);
+    const B=choose([1,2,3,4,5,6,7,8,9]);
+    const x=Math.log(B/A),y=B-B*x;
+    return {degree,A,B,roots:[x],points:[{x,y}],signature:'exp:'+A+','+B};
+  }
+  const a=choose([-2,-1,1,2]),constant=choose([-5,-4,-3,-2,-1,0,1,2,3,4,5]);
+  let coefficients,roots;
+  if(degree===2){
+    const h=choose([-3,-2,-1,0,1,2,3]);
+    coefficients=[a*h*h+constant,-2*a*h,a];
+    roots=[h];
+  }else{
+    const r=choose([-3,-2,-1,0,1,2,3]);
+    const s=choose([-3,-2,-1,0,1,2,3].filter(value=>value!==r&&(value+r)%2===0));
+    roots=[r,s].sort((x,y)=>x-y);
+    coefficients=[constant,3*a*r*s,-3*a*(r+s)/2,a];
+  }
+  return {degree,a,coefficients,roots,
+    points:roots.map(x=>({x,y:evaluate(coefficients,x)})),signature:coefficients.join(',')};
+}
+function render(target,latex,plain=latex){
+  if(window.katex)window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+function renderHeading(target,text){
+  for(const [index,part] of text.split(/\b([xy])\b/).entries()){
+    if(index%2===0)target.append(part);
+    else{const variable=document.createElement('span');render(variable,part);target.append(variable);}
+  }
+}
+function parseNumber(text,allowDecimal=false){
+  const source=text.trim().replace(/[−–]/g,'-');
+  if(!(allowDecimal?/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/:/^[+-]?\d+(?:\.0+)?$/).test(source))return null;
+  const value=Number(source);
+  return Number.isFinite(value)&&(allowDecimal||Number.isSafeInteger(value))?value:null;
+}
+function needsDecimal(question){return ['exponential','logarithmic'].includes(question.degree);}
+function assess(points,question){
+  const decimal=needsDecimal(question);
+  const near=(value,correct)=>decimal?Math.abs(value-Number(correct.toFixed(2)))<=0.01+1e-9:value===correct;
+  if(points.some(point=>point.x===null||point.y===null))return ['input',decimal?'Enter both coordinates as numbers. Round to two decimal places where necessary.':'Enter both coordinates of each turning point as integers.'];
+  const matches=points.map(point=>question.points.findIndex(correct=>near(point.x,correct.x)&&near(point.y,correct.y)));
+  if(matches.every(index=>index!==-1)){
+    return new Set(matches).size===question.points.length?['good','Correct!']:
+      ['bad','Enter each turning point once. Solve for the other value of x as well.'];
+  }
+  if(points.every(point=>question.roots.some(root=>near(point.x,root)))){
+    return ['bad','Check the y-coordinates by substituting each x-value into the original function.'];
+  }
+  return ['bad','Not quite. Differentiate the function, then set the derivative equal to zero and solve for x.'];
+}
+function newQuestion(){
+  let next=generateQuestion();while(next.signature===current?.signature)next=generateQuestion();current=next;
+  const decimal=needsDecimal(current);
+  byId('prompt').textContent='Use differentiation to find all turning points. '+(decimal?'Give both coordinates, rounded to two decimal places where necessary.':'Give both coordinates of each point as integers.');
+  let expression;
+  if(current.degree==='logarithmic'){
+    expression=(current.A===1?'':current.A)+'x-'+(current.B===1?'':current.B)+'\\ln(x)\\qquad x>0';
+  }else if(current.degree==='exponential'){
+    expression=(current.A===1?'':current.A)+'e^x-'+(current.B===1?'':current.B)+'x';
+  }else expression=polynomial(current.coefficients);
+  render(byId('question'),'y='+expression);
+  const target=byId('answers');target.replaceChildren();
+  inputs=current.points.map((_,index)=>{
+    const group=document.createElement('fieldset');group.className='point-entry';
+    const legend=document.createElement('legend');
+    legend.textContent=current.points.length===1?'Turning point':'Turning point '+(index+1);
+    group.append(legend);
+    const pair={};
+    for(const variable of ['x','y']){
+      const label=document.createElement('label'),symbol=document.createElement('span');
+      render(symbol,variable+'=');
+      const input=document.createElement('input');input.type='text';input.inputMode=decimal?'decimal':'numeric';input.autocomplete='off';
+      input.setAttribute('aria-label',variable+'-coordinate of turning point '+(index+1));
+      label.append(symbol,input);group.append(label);pair[variable]=input;
+    }
+    target.append(group);return pair;
+  });
+  byId('feedback').textContent='';byId('solution').hidden=true;
+  byId('show-solution').setAttribute('aria-expanded','false');
+}
+function showSolution(){
+  const q=current,target=byId('solution');target.replaceChildren();
+  function step(title,latex,plain=latex){
+    const heading=document.createElement('strong');heading.className='final-heading';renderHeading(heading,title);
+    const line=document.createElement('p');render(line,latex,plain);target.append(heading,line);
+  }
+  if(q.degree==='logarithmic'){
+    const {A,B}=q,point=q.points[0];
+    const ratio=A===1?String(B):'\\frac{'+B+'}{'+A+'}';
+    const fraction='\\frac{'+B+'}{x}';
+    step('Differentiate the function','\\frac{dy}{dx}='+A+'-'+fraction);
+    step('Set the derivative equal to zero at a turning point',A+'-'+fraction+'=0');
+    step('Multiply both sides by x',A+'x-'+B+'=0');
+    step('Add '+B+' on both sides',A+'x='+B);
+    step('Solve for x','x='+ratio+(Number.isInteger(point.x)&&A!==1?'='+point.x:''));
+    step('Substitute x into the original function',
+      'y='+A+'\\times\\left('+ratio+'\\right)-'+B+'\\ln\\left('+ratio+'\\right)');
+    step('Simplify to find y','y='+B+'-'+B+'\\ln\\left('+ratio+'\\right)');
+    const format=value=>Number.isInteger(value)?String(value):value.toFixed(2);
+    const rounded=[point.x,point.y].some(value=>Math.abs(value-Number(value.toFixed(2)))>1e-12);
+    step('Final answer','(x,y)'+(rounded?'\\approx':'=')+'('+format(point.x)+','+format(point.y)+')');
+    target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');return;
+  }
+  if(q.degree==='exponential'){
+    const {A,B}=q,point=q.points[0];
+    const exponential=(A===1?'':A)+'e^x';
+    const ratio=A===1?String(B):'\\frac{'+B+'}{'+A+'}';
+    const log='\\ln\\left('+ratio+'\\right)';
+    step('Differentiate the function','\\frac{dy}{dx}='+exponential+'-'+B);
+    step('Set the derivative equal to zero at a turning point',exponential+'-'+B+'=0');
+    step('Add '+B+' on both sides',exponential+'='+B);
+    if(A!==1)step('Divide both sides by '+A,'e^x='+ratio);
+    step('Take the natural logarithm of both sides','x='+log);
+    step('Substitute x into the original function',
+      'y='+A+'\\times e^{'+log+'}-'+B+'\\times '+log);
+    step('Simplify to find y','y='+B+'-'+B+'\\times '+log);
+    const format=value=>Number.isInteger(value)?String(value):value.toFixed(2);
+    const rounded=[point.x,point.y].some(value=>Math.abs(value-Number(value.toFixed(2)))>1e-12);
+    step('Final answer','(x,y)'+(rounded?'\\approx':'=')+'('+format(point.x)+','+format(point.y)+')');
+    target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');return;
+  }
+  const derivative=differentiated(q.coefficients);
+  step('Differentiate the function','\\frac{dy}{dx}='+polynomial(derivative),'dy/dx = '+polynomial(derivative));
+  step('Set the derivative equal to zero at a turning point',polynomial(derivative)+'=0');
+  if(q.degree===2){
+    const [b,m]=derivative;
+    if(b!==0)step((b>0?'Subtract ':'Add ')+Math.abs(b)+' on both sides',polynomial([0,m])+'='+(-b));
+    step('Solve for x','x=\\frac{'+(-b)+'}{'+m+'}='+q.roots[0],'x = ('+(-b)+')/('+m+') = '+q.roots[0]);
+  }else{
+    const [r,s]=q.roots;
+    step('Factor the derivative',3*q.a+factor(r)+factor(s)+'=0');
+    step('Set each variable factor equal to zero',
+      'x='+r+'\\quad\\text{or}\\quad x='+s,'x = '+r+' or x = '+s);
+  }
+  for(const {x,y} of q.points){
+    step('Substitute x = '+x+' into the original function',
+      'y='+polynomial(q.coefficients,x));
+    step('Evaluate to find y','y='+y);
+  }
+  step(q.points.length===1?'Final answer':'Final answers',
+    q.points.map(point=>'('+point.x+','+point.y+')').join('\\quad\\text{and}\\quad '),
+    q.points.map(point=>'('+point.x+', '+point.y+')').join(' and '));
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();
+    const values=inputs.map(pair=>({x:parseNumber(pair.x.value,needsDecimal(current)),y:parseNumber(pair.y.value,needsDecimal(current))}));
+    const [kind,message]=assess(values,current);
+    byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();inputs[0].x.focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+</script>
+</body>
+</html>

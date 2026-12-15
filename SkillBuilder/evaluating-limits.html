@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evaluating Limits | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:20px 0 28px;font-size:26px}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:5px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.solution h2{font-size:15px;margin:16px 0 8px}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:grid;grid-template-columns:repeat(2,minmax(0,270px));gap:12px;align-items:center}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+<style>
+.cross-grid{position:relative;width:140px;display:grid;gap:28px;margin:14px 0}
+.cross-row{display:flex;justify-content:space-between;align-items:center;min-height:32px;padding:2px 8px}
+.cross-grid svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Evaluating Limits</h1>
+  <p class="prompt" id="prompt">Evaluate the limit. Give your answer as an integer or a reduced fraction.</p>
+  <div id="question" class="terms"></div>
+  <p class="hint">Use / for fractions, for example -3/4.</p>
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="Value of the limit" autocomplete="off" placeholder="Your answer">
+      <div><span style="font-size:12px;color:#68736d">Preview</span><div id="preview" style="padding:12px 0;min-height:56px"></div></div>
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+const nonzero=[-5,-4,-3,-2,-1,1,2,3,4,5];
+let current;
+function gcd(a,b) {
+  while (b) [a,b] = [b,a % b];
+  return a < 0 ? -a : a;
+}
+
+function linear(p,r) {
+  return (p===1 ? '' : p===-1 ? '-' : p)+'x'+(r>0 ? '+'+r : r<0 ? r : '');
+}
+
+function quadratic(a,b,c) {
+  return (a===1 ? '' : a)+'x^2'+
+    (b ? (b<0 ? '-' : '+')+(Math.abs(b)===1 ? '' : Math.abs(b))+'x' : '')+
+    (c ? (c>0 ? '+' : '')+c : '');
+}
+
+function generateQuestion(){
+  const type=choose(['common','squares','cross']);
+  const g=choose([1,1,2,3]),d=choose([1,2,3,4,5]);
+  let h,p,s;
+  if(type==='common'){
+    h=0;p=choose([1,2,3]);
+    s=choose(nonzero.filter(value=>gcd(p,value)===1));
+  }else if(type==='squares'){
+    h=choose([-4,-3,-2,-1,1,2,3,4]);p=1;s=h;
+  }else{
+    h=choose([-4,-3,-2,-1,1,2,3,4]);p=choose([1,1,2,3]);
+    s=choose(nonzero.filter(value=>gcd(p,value)===1 && value-p*h!==0 && p*h+value!==0 && Math.abs(h*value)<=12));
+  }
+  const a=g*p,b=g*(s-p*h),c=-g*h*s;
+  const numerator=quadratic(a,b,c),denominator=linear(d,-d*h);
+  const limitValue=g*(p*h+s);
+  const divisor=gcd(limitValue,d);
+  return {type,g,d,h,p,s,a,b,c,numerator,denominator,n:limitValue/divisor,den:d/divisor,
+    signature:[a,b,c,d,h].join(',')};
+}
+function rationalLatex(n,d){
+  if(d===1n||d===1)return String(n);
+  const negative=(n<0)!==(d<0),top=n<0?-n:n,bottom=d<0?-d:d;
+  return (negative?'-':'')+'\\frac{'+top+'}{'+bottom+'}';
+}
+function render(target,latex,plain=latex){
+  if(window.katex)window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+function parse(text){
+  const source=text.trim().replace(/[−–]/g,'-');
+  const match=source.length<=100 && source.match(/^([+-]?\d+)(?:\s*\/\s*([+-]?\d+))?$/);
+  if(!match)return null;
+  const n=BigInt(match[1]),d=BigInt(match[2]??1);
+  return d===0n?null:{n,d,fraction:Boolean(match[2])};
+}
+function assess(text,q){
+  const answer=parse(text);
+  if(!answer)return ['input','Enter an integer or a fraction with a nonzero denominator.'];
+  if(answer.n*BigInt(q.den)!==answer.d*BigInt(q.n))return ['bad','Not quite. Factor the numerator and denominator, cancel their common factor, then evaluate the simplified expression.'];
+  if(gcd(answer.n,answer.d)!==1n || (answer.fraction&&answer.n%answer.d===0n)){
+    return ['close','You’re close! Reduce your fraction to lowest terms, or write it as an integer.'];
+  }
+  return ['good','Correct!'];
+}
+function newQuestion(){
+  let next=generateQuestion();while(next.signature===current?.signature)next=generateQuestion();current=next;
+  render(byId('question'),'\\displaystyle\\lim_{x\\to '+current.h+'}\\frac{'+current.numerator+'}{'+current.denominator+'}',
+    'Limit as x → '+current.h+' of ('+current.numerator+')/('+current.denominator+')');
+  byId('answer').value='';byId('feedback').textContent='';byId('preview').textContent='';
+  byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+}
+function showSolution(){
+  const q=current,{type,g,d,h,p,s,n,den}=q,target=byId('solution');
+  target.replaceChildren();
+  function step(title,latex,plain=latex){
+    const heading=document.createElement('strong');heading.className='final-heading';
+    for(const [index,part] of title.split(/\b(x)\b/).entries()){
+      if(index%2===0)heading.append(part);
+      else {const variable=document.createElement('span');render(variable,'x');heading.append(variable);}
+    }
+    const line=document.createElement('p');render(line,latex,plain);target.append(heading,line);
+  }
+  step('Direct substitution gives an indeterminate form','\\frac{0}{0}');
+  const factor= h===0?'x':'('+linear(1,-h)+')';
+  const remaining='('+linear(p,s)+')',scale=g===1?'':String(g);
+  const factored=scale+factor+remaining;
+  if(g!==1 && type!=='common')step('Take out the common factor from the numerator',
+    q.numerator+'='+g+'('+quadratic(p,s-p*h,-h*s)+')');
+  if(type==='common')step('Factor out the common factor from the numerator',
+    q.numerator+'='+factored);
+  if(type==='squares'){
+    step('Write the numerator as a difference of two squares',
+      q.numerator+'='+scale+'(x^2-'+Math.abs(h)+'^2)');
+    step('Factor the difference of two squares',q.numerator+'='+factored);
+  }
+  if(type==='cross'){
+    const heading=document.createElement('strong');heading.className='final-heading';heading.textContent='Factor the numerator using the cross method';
+    const diagram=document.createElement('div');diagram.className='cross-grid';
+    diagram.innerHTML='<svg viewBox="0 0 140 92" aria-hidden="true"><path d="M35 16L105 76" stroke="#24558c"/><path d="M105 16L35 76" stroke="#b32632"/></svg>';
+    for(const [index,[coefficient,constant]] of [[1,-h],[p,s]].entries()){
+      const row=document.createElement('div');row.className='cross-row';
+      const left=document.createElement('span'),right=document.createElement('span');
+      left.style.color=index===0?'#24558c':'#b32632';right.style.color=index===0?'#b32632':'#24558c';
+      render(left,linear(coefficient,0));render(right,String(constant));row.append(left,right);diagram.append(row);
+    }
+    target.append(heading,diagram);
+    step('The cross products give the middle term',
+      '\\color{#24558c}{'+linear(s,0)+'}\\color{#b32632}{'+(-p*h<0?'-':'+')+linear(Math.abs(p*h),0)+'}='+linear(s-p*h,0));
+    const note=document.createElement('p');note.textContent='Read the factors horizontally. Each row gives one bracket.';target.append(note);
+    step('Write the factored numerator',q.numerator+'='+factored);
+  }
+  const factoredDenominator=(d===1?'':d)+factor;
+  if(d!==1 && h!==0)step('Factor the denominator',q.denominator+'='+factoredDenominator);
+  step('Write the fraction in factored form',
+    '\\frac{'+q.numerator+'}{'+q.denominator+'}=\\frac{'+factored+'}{'+factoredDenominator+'}');
+  step('Cancel the common factor',
+    '\\frac{'+factored+'}{'+factoredDenominator+'}=\\frac{'+scale+remaining+'}{'+d+'}\\quad(x\\neq '+h+')');
+  step('Substitute x = '+h+' into the simplified expression',
+    '\\lim\\limits_{x\\to '+h+'}\\frac{'+scale+remaining+'}{'+d+'}=\\frac{'+g+'\\left('+p+'('+h+')'+(s<0?'-':'+')+Math.abs(s)+'\\right)}{'+d+'}');
+  step('Evaluate and simplify',
+    '\\frac{'+(g*(p*h+s))+'}{'+d+'}='+rationalLatex(n,den));
+  step('Final answer',
+    '\\lim\\limits_{x\\to '+h+'}\\frac{'+q.numerator+'}{'+q.denominator+'}='+rationalLatex(n,den));
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('answer').addEventListener('input',()=>{
+    const parsed=parse(byId('answer').value);
+    if(parsed)render(byId('preview'),rationalLatex(parsed.n,parsed.d),byId('answer').value);
+    else byId('preview').textContent='';
+  });
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();const [kind,message]=assess(byId('answer').value,current);
+    byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+</script>
+</body>
+</html>

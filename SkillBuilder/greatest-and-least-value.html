@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Greatest and Least Value | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{padding:12px 0 24px;font-size:25px;overflow-x:auto}
+.terms>div{padding:8px 0}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;line-height:1.8;overflow-x:auto;overflow-y:hidden}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:160px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+</style>
+<style>
+.point-entry{border:0;padding:0;margin:12px 0;display:flex;gap:12px;flex-wrap:wrap}
+.point-entry legend{font-size:15px;margin-bottom:6px}
+.point-entry label{display:flex;align-items:center;gap:8px}
+.point-entry input{width:110px}
+</style>
+<style>.value-entry{display:flex;gap:16px;flex-wrap:wrap}.value-entry label{display:flex;flex-direction:column;gap:6px;font-size:15px}.comparison{border-collapse:collapse;width:100%;margin:16px 0}.comparison th,.comparison td{text-align:left;padding:8px;border-bottom:1px solid #d7dfda}.interval{font-size:20px;margin:0 0 20px}</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Greatest and Least Value</h1>
+  <p id="prompt" class="prompt"></p>
+  <div id="question" class="terms"></div>
+  <div id="interval" class="interval"></div>
+  <form id="form">
+    <div class="value-entry">
+      <label>Greatest value<input id="greatest" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label>Least value<input id="least" type="text" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current;
+
+function evaluate(coefficients,x){
+  return coefficients.reduceRight((sum,coefficient)=>sum*x+coefficient,0);
+}
+function differentiated(coefficients){
+  return coefficients.slice(1).map((value,index)=>value*(index+1));
+}
+function polynomial(coefficients,x=null){
+  return coefficients.map((coefficient,power)=>({coefficient,power})).reverse()
+    .filter(term=>term.coefficient!==0)
+    .map(({coefficient,power},index)=>{
+      const sign=coefficient<0?'-':index?'+':'';
+      const magnitude=Math.abs(coefficient);
+      if(power===0)return sign+magnitude;
+      const variable=x===null?'x':'('+x+')';
+      const exponent=power===1?'':'^{'+power+'}';
+      return sign+(x===null?(magnitude===1?'':magnitude):magnitude+'\\times ')+variable+exponent;
+    }).join('')||'0';
+}
+function factor(root){return root===0?'x':'(x'+(root<0?'+':'-')+Math.abs(root)+')';}
+function generateQuestion(){
+  const degree=choose([2,3,'exponential','logarithmic']);
+  if(degree==='logarithmic'){
+    const A=choose([1,2,3,4,5,6,7,8,9]);
+    const B=choose([1,2,3,4,5,6,7,8,9]);
+    const x=B/A,y=A*x-B*Math.log(x);
+    return {degree,A,B,roots:[x],points:[{x,y}],signature:'log:'+A+','+B};
+  }
+  if(degree==='exponential'){
+    const A=choose([1,2,3,4,5,6,7,8,9]);
+    const B=choose([1,2,3,4,5,6,7,8,9]);
+    const x=Math.log(B/A),y=B-B*x;
+    return {degree,A,B,roots:[x],points:[{x,y}],signature:'exp:'+A+','+B};
+  }
+  const a=choose([-2,-1,1,2]),constant=choose([-5,-4,-3,-2,-1,0,1,2,3,4,5]);
+  let coefficients,roots;
+  if(degree===2){
+    const h=choose([-3,-2,-1,0,1,2,3]);
+    coefficients=[a*h*h+constant,-2*a*h,a];
+    roots=[h];
+  }else{
+    const r=choose([-3,-2,-1,0,1,2,3]);
+    const s=choose([-3,-2,-1,0,1,2,3].filter(value=>value!==r&&(value+r)%2===0));
+    roots=[r,s].sort((x,y)=>x-y);
+    coefficients=[constant,3*a*r*s,-3*a*(r+s)/2,a];
+  }
+  return {degree,a,coefficients,roots,
+    points:roots.map(x=>({x,y:evaluate(coefficients,x)})),signature:coefficients.join(',')};
+}
+function render(target,latex,plain=latex){
+  if(window.katex)window.katex.render(latex,target,{throwOnError:false});
+  else target.textContent=plain;
+}
+function renderHeading(target,text){
+  for(const [index,part] of text.split(/\b([xy])\b/).entries()){
+    if(index%2===0)target.append(part);
+    else{const variable=document.createElement('span');render(variable,part);target.append(variable);}
+  }
+}
+function parseNumber(text,allowDecimal=false){
+  const source=text.trim().replace(/[−–]/g,'-');
+  if(!(allowDecimal?/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/:/^[+-]?\d+(?:\.0+)?$/).test(source))return null;
+  const value=Number(source);
+  return Number.isFinite(value)&&(allowDecimal||Number.isSafeInteger(value))?value:null;
+}
+function needsDecimal(question){return ['exponential','logarithmic'].includes(question.degree);}
+
+function functionLatex(q,x='x'){
+  if(q.degree==='exponential')return (q.A===1?'':q.A)+'e^{'+x+'}-'+(q.B===1?'':q.B+(x==='x'?'':'\\times '))+(x==='x'?'x':'\\left('+x+'\\right)');
+  if(q.degree==='logarithmic')return (q.A===1?'':q.A+(x==='x'?'':'\\times '))+(x==='x'?'x':'\\left('+x+'\\right)')+'-'+(q.B===1?'':q.B)+'\\ln\\left('+x+'\\right)';
+  return polynomial(q.coefficients,x==='x'?null:x);
+}
+function valueAt(q,x){
+  if(q.degree==='exponential')return q.A*Math.exp(x)-q.B*x;
+  if(q.degree==='logarithmic')return q.A*x-q.B*Math.log(x);
+  return evaluate(q.coefficients,x);
+}
+function generateActivity(){
+  const q=generateQuestion();
+  const starts=q.degree==='logarithmic'?[1,2,3,4]:q.degree==='exponential'?[-3,-2,-1,0]:[-5,-4,-3,-2,-1,0,1];
+  q.left=choose(starts);q.right=q.left+choose([2,3,4,5]);
+  q.interior=q.roots.filter(x=>x>q.left&&x<q.right);
+  q.candidates=[q.left,...q.interior,q.right].map(x=>({x,y:valueAt(q,x)}));
+  q.greatest=Math.max(...q.candidates.map(p=>p.y));q.least=Math.min(...q.candidates.map(p=>p.y));
+  q.signature+=':'+q.left+','+q.right;return q;
+}
+function format(value){return Number.isInteger(value)?String(value):value.toFixed(2);}
+function relation(value){return Math.abs(value-Number(value.toFixed(2)))>1e-12?'\\approx':'=';}
+function near(value,correct,q){return needsDecimal(q)?Math.abs(value-Number(correct.toFixed(2)))<=.01+1e-9:value===correct;}
+function assess(greatest,least,q){
+  if(greatest===null||least===null)return ['input','Enter a number in each answer box.'];
+  const high=near(greatest,q.greatest,q),low=near(least,q.least,q);
+  if(high&&low)return ['good','Correct!'];
+  if(near(greatest,q.least,q)&&near(least,q.greatest,q))return ['close','Your values are in the opposite boxes. Check which is greatest and which is least.'];
+  if(high)return ['close','Your greatest value is correct. Check the least value by comparing the turning points inside the interval and both endpoints.'];
+  if(low)return ['close','Your least value is correct. Check the greatest value by comparing the turning points inside the interval and both endpoints.'];
+  return ['bad','Not quite. Find the turning points inside the interval, then compare their function values with the values at both endpoints. Enter function values, rather than the x-coordinates.'];
+}
+function newQuestion(){
+  let q=generateActivity();while(q.signature===current?.signature)q=generateActivity();current=q;
+  byId('prompt').textContent='Find the greatest and least value of the function on the given interval. '+(needsDecimal(q)?'Round your answers to two decimal places where necessary.':'Enter your answers as integers.');
+  render(byId('question'),'f(x)='+functionLatex(q));
+  render(byId('interval'),q.left+'\\le x\\le '+q.right);
+  byId('greatest').value='';byId('least').value='';byId('feedback').textContent='';
+  byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+}
+function rootLatex(q,x){
+  if(q.degree==='exponential')return '\\ln\\left(\\frac{'+q.B+'}{'+q.A+'}\\right)';
+  if(q.degree==='logarithmic')return Number.isInteger(x)?String(x):'\\frac{'+q.B+'}{'+q.A+'}';
+  return String(x);
+}
+function showSolution(){
+  const q=current,target=byId('solution');target.replaceChildren();
+  function heading(text){const h=document.createElement('strong');h.className='final-heading';renderHeading(h,text);target.append(h);}
+  function line(latex){const p=document.createElement('p');render(p,latex);target.append(p);}
+  function text(value){const p=document.createElement('p');p.textContent=value;target.append(p);}
+  heading('Differentiate the function');
+  const derivative=q.degree==='exponential'?(q.A===1?'':q.A)+'e^x-'+q.B:q.degree==='logarithmic'?q.A+'-\\frac{'+q.B+'}{x}':polynomial(differentiated(q.coefficients));
+  line("f'(x)="+derivative);
+  heading('Find the turning points');line(derivative+'=0');
+  if(q.degree==='exponential'){
+    line((q.A===1?'':q.A)+'e^x='+q.B);
+    line('e^x=\\frac{'+q.B+'}{'+q.A+'}');
+    line('x='+rootLatex(q,q.roots[0])+relation(q.roots[0])+format(q.roots[0]));
+  }else if(q.degree==='logarithmic'){
+    line(q.A+'x-'+q.B+'=0');line(q.A+'x='+q.B);line('x=\\frac{'+q.B+'}{'+q.A+'}'+(Number.isInteger(q.roots[0])?'='+q.roots[0]:''));
+  }else if(q.degree===2){
+    const [b,m]=differentiated(q.coefficients);line(m+'x='+(-b));line('x=\\frac{'+(-b)+'}{'+m+'}='+q.roots[0]);
+  }else{
+    line(3*q.a+factor(q.roots[0])+factor(q.roots[1])+'=0');line(q.roots.map(x=>'x='+x).join('\\quad\\text{or}\\quad '));
+  }
+  heading('Keep only turning points inside the interval');
+  for(const x of q.roots){
+    line('x='+rootLatex(q,x));
+    text(x>q.left&&x<q.right?'This turning point is inside the interval. Check its function value.':x===q.left||x===q.right?'This turning point is at an endpoint. It will be checked with the endpoints.':'This turning point is outside the interval, so leave it out of the comparison.');
+  }
+  heading('Evaluate at both endpoints and the turning points inside the interval');
+  for(const point of q.candidates){
+    const exact=q.interior.includes(point.x)?rootLatex(q,point.x):String(point.x);
+    line('f\\left('+exact+'\\right)='+functionLatex(q,exact)+relation(point.y)+format(point.y));
+  }
+  heading('Compare the function values');
+  const table=document.createElement('table');table.className='comparison';
+  const header=document.createElement('tr');
+  for(const title of ['Point to check','x','f(x)']){const cell=document.createElement('th');cell.scope='col';if(title==='x'||title==='f(x)')render(cell,title);else cell.textContent=title;header.append(cell);}
+  const thead=document.createElement('thead');thead.append(header);table.append(thead);
+  const tbody=document.createElement('tbody');
+  for(const point of q.candidates){
+    const row=document.createElement('tr'),name=document.createElement('td'),x=document.createElement('td'),y=document.createElement('td');
+    name.textContent=point.x===q.left?'Left endpoint':point.x===q.right?'Right endpoint':'Turning point';
+    render(x,q.interior.includes(point.x)?rootLatex(q,point.x):String(point.x));render(y,format(point.y));row.append(name,x,y);tbody.append(row);
+  }
+  table.append(tbody);target.append(table);
+  heading('Final answers');
+  line('\\text{Greatest value}'+relation(q.greatest)+format(q.greatest));
+  line('\\text{Least value}'+relation(q.least)+format(q.least));
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('form').addEventListener('submit',event=>{
+    event.preventDefault();const q=current;
+    const [kind,message]=assess(parseNumber(byId('greatest').value,needsDecimal(q)),parseNumber(byId('least').value,needsDecimal(q)),q);
+    byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;
+  });
+  byId('next').addEventListener('click',()=>{newQuestion();byId('greatest').focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Definite Integrals | Skill Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#25312f;font:16px/1.5 system-ui,sans-serif}
+.prompt{margin:0 0 16px;color:#58645f;font-size:15px}
+.terms{overflow-x:auto;padding:16px 0 28px;font-size:28px}
+.join{font-size:15px;color:#58645f}
+button{cursor:pointer}
+button[type=submit]{background:#285b45;border-color:#285b45;color:white}
+button:hover{filter:brightness(.95)}
+.solution p{margin:8px 0 0;padding:8px 0;overflow-x:auto;overflow-y:hidden;line-height:1.8}
+.preview-label+span{display:block;min-height:48px;padding:10px 0}
+.final-heading{display:block;font-size:15px;margin:16px 0 8px}
+@media(max-width:480px){main{padding:22px 16px}button{font-size:14px}}
+main{max-width:700px;margin:auto;padding:28px 24px}
+h1{font-size:24px;font-weight:650;line-height:1.3;margin:0 0 20px}
+.back-link{display:inline-block;margin:0 0 18px;color:#285b45;font-size:14px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+button{font:inherit;padding:9px 12px;border:1px solid #b7c0ba;border-radius:5px;background:#f5f7f5;color:#263a30}
+:focus-visible{outline:3px solid #b87f20;outline-offset:2px}
+.feedback{font-size:15px;min-height:24px;margin-top:16px}
+.feedback:not(:empty){padding:10px 12px;border-radius:5px;border-left:3px solid currentColor}
+.feedback.good{color:#20623e;background:#edf6ef}.feedback.bad{color:#a23e26;background:#fff3ee}
+.feedback.close{color:#875c0b;background:#fff8e7}.feedback.input{color:#405d79;background:#eef3f8}
+.solution{margin-top:18px;padding:16px;background:#f5f7f5;border-radius:5px}
+.solution[hidden]{display:none}
+</style>
+<style>
+.answer-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input{font:inherit;width:270px;max-width:100%;border:1px solid #b7c0ba;border-radius:5px;padding:9px 12px}
+.preview-label{display:block;font-size:12px;color:#68736d}
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="index.html">← Skill Builder</a>
+  <h1>Definite Integrals</h1>
+  <p class="prompt">Evaluate the definite integral. Round your answer to two decimal places where necessary.</p>
+  <div id="question" class="terms"></div>
+  <form id="form">
+    <div class="answer-row">
+      <input id="answer" aria-label="Your answer" aria-describedby="hint" autocomplete="off" placeholder="Your answer">
+    </div>
+    <div class="actions">
+      <button type="submit">Check Answer</button>
+      <button type="button" id="next">New Question</button>
+      <button type="button" id="show-solution" aria-controls="solution" aria-expanded="false">Show Solution</button>
+    </div>
+  </form>
+  <p id="hint" class="prompt">Trigonometric functions use radians. Round only your final answer.</p>
+  <div id="feedback" class="feedback" role="status"></div>
+  <div id="solution" class="solution" hidden></div>
+</main>
+<script>
+
+
+'use strict';
+const byId=id=>document.getElementById(id);
+const choose=items=>items[Math.floor(Math.random()*items.length)];
+let current;
+function generateQuestion(){
+  const available=['power','constant','sin','cos','reciprocal','exp'],terms=[];
+  const count=2;
+  for(let i=0;i<count;i++){
+    const type=available.splice(Math.floor(Math.random()*available.length),1)[0];
+    terms.push({type,power:type==='power'?choose([1,2,3,4,5]):0,coefficient:choose([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6])});
+  }
+  return terms;
+}
+function integral(term){
+  const {type,power,coefficient}=term;
+  if(type==='power')return {type:'power',power:power+1,coefficient:coefficient/(power+1)};
+  if(type==='constant')return {type:'power',power:1,coefficient};
+  if(type==='sin')return {type:'cos',power:0,coefficient:-coefficient};
+  if(type==='cos')return {type:'sin',power:0,coefficient};
+  if(type==='reciprocal')return {type:'ln',power:0,coefficient};
+  return {type:'exp',power:0,coefficient};
+}
+function fraction(value){
+  for(let denominator=1;denominator<=120;denominator++){
+    const numerator=Math.round(value*denominator);
+    if(Math.abs(numerator/denominator-value)<1e-10)return [numerator,denominator];
+  }
+  throw Error('Unsupported fraction');
+}
+function format(terms,latex=true){
+  return terms.filter(t=>t.coefficient!==0).map((t,index)=>{
+    const [n,d]=fraction(Math.abs(t.coefficient)),sign=t.coefficient<0?'-':index?'+':'';
+    const basis=t.type==='power'?'x'+(t.power===1?'':latex?'^{'+t.power+'}':'^'+t.power):t.type==='exp'?'e^x':t.type==='constant'?'':t.type==='reciprocal'?'':t.type==='lnabs'?(latex?'\\ln\\left|x\\right|':'ln(abs(x))'):(latex?'\\':'')+t.type+'(x)';
+    if(t.type==='reciprocal')return sign+(latex?'\\frac{'+n+'}{x}':n+'/x');
+    if(d!==1)return sign+(latex?'\\frac{'+(n===1?'':n)+basis+'}{'+d+'}':(n===1?'':n)+basis+'/'+d);
+    return sign+(n===1&&basis?'':n)+basis;
+  }).join('')||'0';
+}
+
+function valueAt(terms,x){
+  return terms.reduce((sum,t)=>sum+t.coefficient*(t.type==='power'?x**t.power:t.type==='constant'?1:t.type==='sin'?Math.sin(x):t.type==='cos'?Math.cos(x):t.type==='reciprocal'?1/x:t.type==='ln'?Math.log(x):Math.exp(x)),0);
+}
+function generateActivity(){
+  const terms=generateQuestion(),antiderivative=terms.map(integral);
+  const lower=choose(terms.some(t=>t.type==='reciprocal')?[1,2,3]:[-2,-1,0,1,2]);
+  const upper=lower+choose([1,2]);
+  const high=valueAt(antiderivative,upper),low=valueAt(antiderivative,lower);
+  return {terms,antiderivative,lower,upper,high,low,answer:high-low,signature:format(terms)+':'+lower+','+upper};
+}
+function substituted(terms,x){
+  return terms.map((t,index)=>{
+    const [n,d]=fraction(Math.abs(t.coefficient)),sign=t.coefficient<0?'-':index?'+':'';
+    const input='\\left('+x+'\\right)';
+    const basis=t.type==='power'?input+(t.power===1?'':'^{'+t.power+'}'):t.type==='exp'?'e^{'+x+'}':t.type==='constant'?'':(t.type==='ln'?'\\ln':t.type==='sin'?'\\sin':'\\cos')+input;
+    const numerator=(n===1&&basis?'':n+(basis?'\\times ':''))+basis;
+    return sign+(d===1?numerator:'\\frac{'+numerator+'}{'+d+'}');
+  }).join('');
+}
+function render(target,latex,plain=latex){if(window.katex)window.katex.render(latex,target,{throwOnError:false});else target.textContent=plain;}
+function parseNumber(text){
+  const source=text.trim().replace(/[−–]/g,'-');
+  const match=source.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s*\/\s*([+-]?\d+(?:\.\d*)?))?$/);
+  if(!match)return null;
+  const value=Number(match[1])/(match[2]===undefined?1:Number(match[2]));
+  return Number.isFinite(value)?value:null;
+}
+function rounded(value,places=2){const n=Number(value.toFixed(places));return Object.is(n,-0)?'0':String(n);}
+function relation(value,places=2){return Math.abs(value-Number(value.toFixed(places)))>1e-10?'\\approx':'=';}
+function assess(text,q){
+  const answer=parseNumber(text);
+  if(answer===null)return ['input','Enter a number for the value of the definite integral.'];
+  const correct=Number(q.answer.toFixed(2));
+  if(Math.abs(answer-correct)<=.02+1e-9)return ['good','Correct!'];
+  if(Math.abs(answer+correct)<=.02+1e-9)return ['bad','Check the order of subtraction: use the upper-limit value minus the lower-limit value.'];
+  return ['bad','Not quite. Integrate each term, substitute the upper and lower limits into the result, then subtract the lower-limit value from the upper-limit value.'];
+}
+function newQuestion(){
+  let next=generateActivity();while(next.signature===current?.signature)next=generateActivity();current=next;
+  render(byId('question'),'\\displaystyle\\int_{'+current.lower+'}^{'+current.upper+'}\\left('+format(current.terms)+'\\right)\\,dx');
+  byId('answer').value='';byId('feedback').textContent='';byId('solution').hidden=true;byId('show-solution').setAttribute('aria-expanded','false');
+}
+function showSolution(){
+  const q=current,target=byId('solution');target.replaceChildren();
+  function heading(text){const h=document.createElement('strong');h.className='final-heading';h.textContent=text;target.append(h);}
+  function math(latex){const p=document.createElement('p');render(p,'\\displaystyle '+latex);target.append(p);}
+  for(const term of q.terms){
+    heading({power:'Use the power rule',constant:'Integrate the constant',sin:'Integrate sine',cos:'Integrate cosine',reciprocal:'Integrate the reciprocal term',exp:'Integrate the exponential term'}[term.type]);
+    if(term.type==='power'){
+      const p=document.createElement('p');p.textContent='Increase the power by one and divide by the new power. Keep the coefficient.';target.append(p);
+      math('\\int '+format([term])+'\\,dx=\\frac{'+term.coefficient+'x^{'+term.power+'+1}}{'+term.power+'+1}='+format([integral(term)])+'+C');
+    }else math('\\int '+format([term])+'\\,dx='+format([integral(term)])+'+C');
+  }
+  heading('Combine the integrated terms');math('F(x)='+format(q.antiderivative));
+  heading('Apply the upper and lower limits');
+  math('\\int_{'+q.lower+'}^{'+q.upper+'}\\left('+format(q.terms)+'\\right)\\,dx=\\left['+format(q.antiderivative)+'\\right]_{'+q.lower+'}^{'+q.upper+'}');
+  const note=document.createElement('p');note.textContent='The constant of integration cancels when subtracting.';target.append(note);
+  heading('Substitute the upper limit');math('F('+q.upper+')='+substituted(q.antiderivative,q.upper));
+  heading('Substitute the lower limit');math('F('+q.lower+')='+substituted(q.antiderivative,q.lower));
+  heading('Subtract the lower-limit value from the upper-limit value');
+  math('\\int_{'+q.lower+'}^{'+q.upper+'}\\left('+format(q.terms)+'\\right)\\,dx=F('+q.upper+')-F('+q.lower+')');
+  math('F('+q.upper+')'+relation(q.high,6)+rounded(q.high,6));
+  math('F('+q.lower+')'+relation(q.low,6)+rounded(q.low,6));
+  math('F('+q.upper+')-F('+q.lower+')'+(relation(q.high,6)==='='&&relation(q.low,6)==='='?'=':'\\approx')+'('+rounded(q.high,6)+')-('+rounded(q.low,6)+')');
+  heading('Final answer');math('\\int_{'+q.lower+'}^{'+q.upper+'}\\left('+format(q.terms)+'\\right)\\,dx'+relation(q.answer)+rounded(q.answer));
+  target.hidden=false;byId('show-solution').setAttribute('aria-expanded','true');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  byId('form').addEventListener('submit',event=>{event.preventDefault();const [kind,message]=assess(byId('answer').value,current);byId('feedback').className='feedback '+kind;byId('feedback').textContent=message;});
+  byId('next').addEventListener('click',()=>{newQuestion();byId('answer').focus();});
+  byId('show-solution').addEventListener('click',showSolution);newQuestion();
+});
+
+</script>
+</body>
+</html>
